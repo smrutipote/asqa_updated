@@ -26,7 +26,7 @@ def run_single_agent_gpt4o(bug_record: Dict) -> Dict:
     Returns:
         Result dict with all fields populated
     """
-    from langchain_openai import AzureChatOpenAI
+    from langchain_openai import ChatOpenAI
     import os
 
     # Initialize state as a dict
@@ -35,12 +35,10 @@ def run_single_agent_gpt4o(bug_record: Dict) -> Dict:
     state["final_status"] = "pending"
 
     # Single-agent GPT-4.1-mini baseline
-    model = AzureChatOpenAI(
-        deployment_name="gpt-4.1-mini",
+    model = ChatOpenAI(
+        model="gpt-4.1-mini",
         temperature=0,
-        api_key=os.getenv("AZURE_OPENAI_API_KEY"),
-        api_version="2025-04-01-preview",
-        azure_endpoint=os.getenv("AZURE_OPENAI_ENDPOINT")
+        api_key=os.getenv("OPENAI_API_KEY"),
     )
 
     system_prompt = """You are an expert software engineer and QA specialist.

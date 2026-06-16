@@ -37,17 +37,28 @@ ASQA is a **five-agent LLM pipeline** that takes a software bug (as a code diff 
 4. Reports the bug in a structured format
 5. Suggests a patch to fix the root cause
 
-The pipeline is **orchestrated by LangGraph** (a directed state machine), **observed by LangSmith** (full trace logging), and **evaluated against three public benchmarks**: Defects4J (Java), BugsInPy (Python), SWE-bench Verified (Python/multi-language).
+The pipeline is **orchestrated by LangGraph** (a directed state
+machine) and **observed by LangSmith** (full trace logging). The
+end-to-end evaluation reported in the paper is on a curated **BugsInPy
+(Keras-heavy) subset augmented with mined benign controls**. Loaders
+for **Defects4J** (Java) and **SWE-bench Verified** ship in
+`data/loaders/` for follow-up work but are *not* part of any
+end-to-end result in this paper.
 
 ### Agent-to-Model Assignment
 
 | Agent | Model | Why |
 |---|---|---|
-| Code Reader | GPT-4o | 128k context window handles large diffs; best code reasoning benchmarks |
-| Test Generator | Claude Sonnet | Best long-form code generation; thinks before writing (less cosmetic fixes) |
-| Runner | GPT-4o-mini | Only does routing/classification; 15× cheaper than GPT-4o; no deep reasoning needed |
-| Bug Reporter | GPT-4o | Needs to reason about whether a failure is a real bug; structured JSON output |
-| Fix Suggester | Claude Sonnet | Root cause analysis before patch generation; long reasoning chain |
+| Code Reader | GPT-4.1-mini | Cost-adjusted code reasoning; structured JSON output |
+| Test Generator | Claude Sonnet 4 | Strong long-form code generation; better at producing complete runnable test files |
+| Runner | sandboxed pytest / mvn + GPT-4.1-mini classifier | Real execution feedback; the classifier is cheap routing only |
+| Bug Reporter | GPT-4.1-mini | Synthesises diff + risk + runtime evidence into a structured report |
+| Fix Suggester | Claude Sonnet 4 | Root-cause reasoning before patch emission |
+
+Model assignments are held fixed across experiments. The empirical
+question "does heterogeneity help?" is answered by the
+`homogeneous_gpt` and `homogeneous_claude` ablations
+(`pipeline/ablations.py`), not by the default configuration.
 
 ---
 
@@ -88,13 +99,20 @@ asqa/
 │       └── Dockerfile.sandbox    # The test execution image
 │
 ├── baselines/
-│   ├── single_agent_gpt4o.py     # Baseline 1: single GPT-4o prompt
-│   └── single_agent_claude.py    # Baseline 2: single Claude Sonnet prompt
+│   ├── single_agent_gpt4o.py     # Baseline 1: single GPT-4.1-mini mega-prompt
+│   ├── single_agent_claude.py    # Baseline 2: single Claude Sonnet 4 mega-prompt
+│   ├── multistep_prompting.py    # Baseline 3: AgentCoder-style sequential prompting (homogeneous model)
+│   └── diff_heuristic.py         # Baseline 4: non-LLM floor
+│
+├── pipeline/ablations.py         # Seven structural ablation variants
 │
 ├── evaluation/
-│   ├── kpi_calculator.py         # Computes all 5 KPIs from LangSmith traces
-│   ├── statistical_tests.py      # McNemar test, Wilcoxon signed-rank test
-│   └── results/                  # Output CSVs and charts saved here
+│   ├── kpi_calculator.py         # Detection (P/R/F1/spec/FPR/FNR), test, repair, reliability, cost
+│   ├── test_validator.py         # Compile / repro / fix-pass / flaky annotations
+│   ├── patch_validator.py        # Plausible vs correct patch annotations
+│   ├── statistical_tests.py      # Bootstrap CIs, effect sizes, McNemar + Wilcoxon, BH correction
+│   ├── cost_tracker.py           # Per-agent token / USD / latency accounting
+│   └── results/                  # Output CSVs and JSON saved here
 │
 ├── notebooks/
 │   ├── 01_data_exploration.ipynb
@@ -792,115 +810,128 @@ runs = client.list_runs(project_name="asqa-experiments")
 
 ## 13. Baseline Systems
 
-**Purpose**: To answer the research question, you must show that ASQA outperforms single-agent alternatives.
+ASQA is compared against four baselines (verbatim prompts in
+`docs/paper/baseline_prompts.md`):
 
-### Baseline 1 — Single Agent GPT-4o
+### Baseline 1 — Single-prompt GPT-4.1-mini
 
 **File**: `baselines/single_agent_gpt4o.py`
 
-One GPT-4o call with a mega-prompt containing the full diff and asking for:
-1. A test
-2. A bug report
-3. A fix patch
+One mega-prompt asks GPT-4.1-mini to produce risk analysis, test,
+bug report, and patch in one JSON response. Useful as a weak ceiling
+for what a *single* model call can do given the full diff.
 
-All in one response. Same input data, same evaluation. Logs to a separate LangSmith project: `asqa-baseline-gpt4o`.
-
-### Baseline 2 — Single Agent Claude Sonnet
+### Baseline 2 — Single-prompt Claude Sonnet 4
 
 **File**: `baselines/single_agent_claude.py`
 
-Same approach but with Claude Sonnet instead of GPT-4o. Logs to `asqa-baseline-claude`.
+Identical structure to Baseline 1, only the API client changes.
 
-### What you compare
+### Baseline 3 — Multi-step prompting (homogeneous, sequential)
 
-| Metric | ASQA | GPT-4o Single | Claude Single |
-|---|---|---|---|
-| Bug Detection Rate | ? | ? | ? |
-| False Positive Rate | ? | ? | ? |
-| Test Gen Accuracy | ? | ? | ? |
-| Cost per PR | ? | ? | ? |
-| MTTR (seconds) | ? | ? | ? |
+**File**: `baselines/multistep_prompting.py`
 
-(Fill in after experiments)
+AgentCoder-style sequential prompting: one homogeneous model performs
+analysis → test → execute + reflect → report → patch in five turns,
+sharing JSON state across turns and using the same sandbox runner as
+ASQA. This baseline isolates the contribution of *agent-role
+specialisation* and *model heterogeneity* in ASQA vs. plain chaining.
+
+### Baseline 4 — Diff heuristic (non-LLM floor)
+
+**File**: `baselines/diff_heuristic.py`
+
+Predicts `is_real_bug = True` iff the diff touches a non-doc,
+non-test file and changes ≥ 3 real code lines. Zero LLM cost. Acts
+as a sanity floor and demonstrates the BDR-can-be-gamed argument
+when the test split contains only bug-positive records.
+
+### What we compare
+
+| Metric                    | ASQA | Diff-Heuristic | GPT Single | Claude Single | Multi-step |
+|---------------------------|------|----------------|------------|---------------|------------|
+| Precision / Recall / F1   | ✓    | ✓              | ✓          | ✓             | ✓          |
+| Specificity / FPR / FNR   | ✓    | ✓              | ✓          | ✓             | ✓          |
+| Valid-test rate           | ✓    | n/a            | ✓          | ✓             | ✓          |
+| Bug-reproduction rate     | ✓    | n/a            | ✓          | ✓             | ✓          |
+| Plausible-patch rate      | ✓    | n/a            | ✓          | ✓             | ✓          |
+| Correct-patch rate        | ✓    | n/a            | ✓          | ✓             | ✓          |
+| Structured-output validity| ✓    | n/a            | ✓          | ✓             | ✓          |
+| Completion rate           | ✓    | ✓              | ✓          | ✓             | ✓          |
+| Cost per bug (USD)        | ✓    | $0             | ✓          | ✓             | ✓          |
+| MTTR (s)                  | ✓    | ✓              | ✓          | ✓             | ✓          |
+
+Numbers are written by `evaluation/kpi_calculator.py` into
+`evaluation/results/kpi_summary.csv` after each run.
 
 ---
 
 ## 14. KPI Collection & Evaluation
 
-**File**: `evaluation/kpi_calculator.py`
+The metric suite reported in the paper (§V-C) is computed by
+`evaluation/kpi_calculator.py`, with per-record annotations supplied
+by `evaluation/test_validator.py`, `evaluation/patch_validator.py`,
+and `evaluation/cost_tracker.py`. The five metric families:
 
-### KPI 1 — Bug Detection Rate (BDR)
+### A. Detection (classification)
 
-```
-BDR = (bugs where test_passed == False on buggy version) / (total bugs run)
-```
+`precision`, `recall`, `f1`, `specificity`, `fpr`, `fnr`, full 2 × 2
+confusion matrix. *Bug Detection Rate (BDR)* — the legacy
+"fraction of bug-positive records on which the system raised a bug
+flag" — is retained but explicitly demoted: a constant
+`predict = bug` classifier scores 100% BDR, so BDR alone is a flawed
+metric. The paper reports BDR for backwards compatibility only.
 
-For each bug in your test set, check: did the generated test actually fail on the buggy commit?
-- `state.test_exit_code != 0` AND `state.final_status in ["bug_found", "bug_found_test_weak"]` → detected
-- Anything else → missed
+### B. Test generation quality
 
-**Target from proposal**: > 60%
+- `valid_test_rate` — the generated test compiled / imported and ran.
+- `bug_reproduction_rate` — the generated test failed on the buggy
+  commit and not because of an execution error.
+- `flaky_test_rate` — re-running the same test on the same sandbox
+  produced different outcomes (opt-in: requires multi-run sandbox).
+- `compile_error_rate` — the generated test could not even parse.
 
-### KPI 2 — False Positive Rate (FPR)
+### C. Repair quality
 
-```
-FPR = (bug_report.is_real_bug == True, but ground truth says no bug) / total reports
-```
+- `plausible_patch_rate` — the suggested patch applies cleanly and
+  passes the available test suite.
+- `correct_patch_rate` — the suggested patch is textually equivalent
+  to the ground-truth diff after a normalisation pass (header,
+  hunk-header, blank-line, trailing-whitespace stripped).
 
-Randomly sample 50 bug reports from your runs. You and one other person independently label each as "real bug" or "false positive" by checking the ground truth patch. Compute Cohen's Kappa (must be > 0.7 to be valid).
+### D. Reliability
 
-**Target from proposal**: < 15%
+- `structured_output_validity` — per-agent JSON / schema compliance,
+  averaged across records. Pipelines can complete with one agent's
+  output failing parsing; this metric makes that visible.
+- `completion_rate` — pipeline terminated in a non-failed state.
 
-### KPI 3 — Test Generation Accuracy (TGA)
+### E. Efficiency
 
-```
-TGA = (tests with exit_code != 127 and no SyntaxError in output) / total tests generated
-```
+- `total_cost_usd` per record (tokens × pricebook in `cost_tracker.py`).
+- `mttr_seconds` — wall-clock time from `pipeline_start_time` to
+  `pipeline_end_time`.
+- `avg_retries` — average runner-triggered retries per record.
+- `per_agent_token_breakdown` — average input / output / cost per
+  agent across the run, written to
+  `kpi_summary_per_agent_tokens.csv`.
 
-A test "compiled and ran" if the Runner did not get an `execution_error` on the very first attempt (before retries).
+### Statistical methodology
 
-**Target**: As high as possible; baseline is Yuan et al.'s 68%.
+`evaluation/statistical_tests.py` runs paired comparisons between
+ASQA and each baseline (and between each ablation variant and
+`full`). Each comparison reports:
 
-### KPI 4 — Cost per PR Review
+- Point estimate of the difference (ASQA − baseline).
+- 95% paired bootstrap CI (B = 10 000, `rng_seed=0`).
+- Effect size — Cohen's *h* (proportions) or Cohen's *d* (continuous).
+- Raw p-value — McNemar exact (binary) or Wilcoxon signed-rank
+  (continuous).
+- BH-corrected p-value across the metric family (Benjamini–Hochberg,
+  α = 0.05).
 
-```
-Cost = Σ(tokens_in × price_per_input_token + tokens_out × price_per_output_token)
-       for all 3 models across all 5 agents for one bug
-```
-
-Use LangSmith's `run.total_cost` field (it calculates this automatically if you set the model names correctly).
-
-**Target from proposal**: < $0.05 per PR
-
-### KPI 5 — Mean Time to Report (MTTR)
-
-```
-MTTR = mean(state.pipeline_end_time - state.pipeline_start_time)
-       measured across all test set bugs
-```
-
-Includes all retries and Docker execution time.
-
-**Target**: < 120 seconds
-
-### Statistical Tests
-
-**File**: `evaluation/statistical_tests.py`
-
-For BDR and FPR (binary outcomes): **McNemar's test** (paired, two-sided, α = 0.05)
-```python
-from statsmodels.stats.contingency_tables import mcnemar
-# Compare ASQA detected/missed vs GPT-4o single-agent detected/missed
-# on the SAME set of bugs — this is why it's "paired"
-```
-
-For Cost and MTTR (continuous): **Wilcoxon signed-rank test** (non-parametric, α = 0.05)
-```python
-from scipy.stats import wilcoxon
-# Compare per-bug costs: ASQA vs baseline
-```
-
-Report: statistic, p-value, and effect size for every comparison.
+Pairs are aligned by `bug_id` ordering; both lists must have equal
+length.
 
 ---
 
@@ -1206,4 +1237,3 @@ evaluation/statistical_tests.py
 ---
 
 *End of ARCHITECTURE.md*
-*Last updated: ASQA v1.0 — NCI MSc AI, Machine Learning Project*

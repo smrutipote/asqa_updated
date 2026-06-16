@@ -20,6 +20,8 @@ load_dotenv(override=True)
 
 from baselines.single_agent_gpt4o import run_single_agent_gpt4o
 from baselines.single_agent_claude import run_single_agent_claude
+from baselines.multistep_prompting import run_multistep_prompting
+from baselines.diff_heuristic import run_diff_heuristic
 
 
 def load_bug_records(data_dir: str = None) -> Generator[Dict, None, None]:
@@ -37,15 +39,21 @@ def load_bug_records(data_dir: str = None) -> Generator[Dict, None, None]:
 
     data_path = Path(data_dir)
 
-    for jsonl_file in data_path.glob("*_bugs.jsonl"):
-        print(f"Loading from {jsonl_file.name}...")
+    patterns = ("*_bugs.jsonl", "benign_records.jsonl")
+    seen_files = set()
+    for pattern in patterns:
+        for jsonl_file in data_path.glob(pattern):
+            if jsonl_file in seen_files:
+                continue
+            seen_files.add(jsonl_file)
+            print(f"Loading from {jsonl_file.name}...")
 
-        with open(jsonl_file) as f:
-            for line in f:
-                if line.strip():
-                    record = json.loads(line)
-                    if record.get("split") == "test":
-                        yield record
+            with open(jsonl_file) as f:
+                for line in f:
+                    if line.strip():
+                        record = json.loads(line)
+                        if record.get("split") == "test":
+                            yield record
 
 
 def run_baseline_on_bug(baseline_func, bug_record: Dict) -> Dict:
@@ -81,9 +89,24 @@ def run_baseline_on_bug(baseline_func, bug_record: Dict) -> Dict:
 
         result_dict = {
             "bug_id": final_state.get("bug_id", ""),
+            "source": final_state.get("source", ""),
+            "language": final_state.get("language", ""),
+            "gt_is_bug": bool(bug_record.get("gt_is_bug", True)),
+            "benign_category": bug_record.get("benign_category"),
+            "risk_analysis": final_state.get("risk_analysis"),
+            "generated_test": final_state.get("generated_test"),
+            "test_filename": final_state.get("test_filename"),
+            "test_output": final_state.get("test_output"),
+            "execution_error": final_state.get("execution_error"),
+            "bug_report": final_state.get("bug_report"),
+            "fix_patch": final_state.get("fix_patch"),
+            "fix_explanation": final_state.get("fix_explanation"),
             "final_status": final_state.get("final_status", ""),
             "test_passed_on_buggy": final_state.get("test_passed"),
+            "retry_count": final_state.get("retry_count", 0),
             "cost_usd": final_state.get("total_cost_usd"),
+            "agent_tokens": final_state.get("agent_tokens"),
+            "agent_json_valid": final_state.get("agent_json_valid"),
             "mttr_seconds": elapsed,
             "error_message": final_state.get("error_message"),
         }
@@ -92,6 +115,8 @@ def run_baseline_on_bug(baseline_func, bug_record: Dict) -> Dict:
         elapsed = time.time() - start_time
         result_dict = {
             "bug_id": bug_record.get("bug_id", "unknown"),
+            "gt_is_bug": bool(bug_record.get("gt_is_bug", True)),
+            "benign_category": bug_record.get("benign_category"),
             "final_status": "failed",
             "test_passed_on_buggy": None,
             "cost_usd": None,
@@ -127,8 +152,17 @@ def main(baseline_name: str = "gpt4o", max_bugs: int = None):
         output_path = os.path.join(results_dir, "baseline_claude_outputs.jsonl")
         baseline_func = run_single_agent_claude
         print("Running Claude Sonnet Single-Agent Baseline...")
+    elif baseline_name == "multistep":
+        output_path = os.path.join(results_dir, "baseline_multistep_outputs.jsonl")
+        baseline_func = run_multistep_prompting
+        print("Running Multistep-Prompting (homogeneous, sequential) Baseline...")
+    elif baseline_name == "diff_heuristic":
+        output_path = os.path.join(results_dir, "baseline_diff_heuristic_outputs.jsonl")
+        baseline_func = run_diff_heuristic
+        print("Running Diff-Heuristic (non-LLM floor) Baseline...")
     else:
-        raise ValueError(f"Unknown baseline: {baseline_name}")
+        raise ValueError(f"Unknown baseline: {baseline_name}. "
+                         f"Choices: gpt4o, claude, multistep, diff_heuristic")
 
     if os.path.exists(output_path):
         os.remove(output_path)

@@ -1,0 +1,458 @@
+[
+  {
+    "baseline": "claude",
+    "n_paired": 20,
+    "results": {
+      "prediction_agreement_mcnemar": {
+        "test": "McNemar (exact)",
+        "statistic": 1.0,
+        "pvalue": 0.0703125,
+        "significant": false,
+        "contingency_table": [
+          [
+            12,
+            7
+          ],
+          [
+            1,
+            0
+          ]
+        ],
+        "asqa_rate": 0.95,
+        "baseline_rate": 0.65,
+        "diff": 0.29999999999999993,
+        "ci95": [
+          0.04999999999999993,
+          0.55
+        ],
+        "cohens_h": 0.815076860983236,
+        "pvalue_bh": 0.087890625,
+        "significant_bh": false
+      },
+      "correctness_mcnemar": {
+        "test": "McNemar (exact)",
+        "statistic": 4.0,
+        "pvalue": 1.0,
+        "significant": false,
+        "contingency_table": [
+          [
+            5,
+            4
+          ],
+          [
+            4,
+            7
+          ]
+        ],
+        "asqa_rate": 0.45,
+        "baseline_rate": 0.45,
+        "diff": 0.0,
+        "ci95": [
+          -0.25000000000000006,
+          0.3
+        ],
+        "cohens_h": 0.0,
+        "pvalue_bh": 1.0,
+        "significant_bh": false
+      },
+      "valid_test_mcnemar": {
+        "test": "McNemar (exact)",
+        "statistic": 0.0,
+        "pvalue": 1.9073486328125e-06,
+        "significant": true,
+        "contingency_table": [
+          [
+            0,
+            0
+          ],
+          [
+            20,
+            0
+          ]
+        ],
+        "asqa_rate": 0.0,
+        "baseline_rate": 1.0,
+        "diff": -1.0,
+        "ci95": [
+          -1.0,
+          -1.0
+        ],
+        "cohens_h": -3.141466162480757,
+        "pvalue_bh": 3.1789143880208335e-06,
+        "significant_bh": true
+      },
+      "cost_wilcoxon": {
+        "test": "Wilcoxon signed-rank",
+        "statistic": 0.0,
+        "pvalue": 1.9073486328125e-06,
+        "significant": true,
+        "mean_diff": 0.048453420000000004,
+        "median_diff": 0.04630229999999999,
+        "ci95": [
+          0.04337862775,
+          0.054361101999999994
+        ],
+        "cohens_d": 3.7306019653045985,
+        "pvalue_bh": 3.1789143880208335e-06,
+        "significant_bh": true
+      },
+      "mttr_wilcoxon": {
+        "test": "Wilcoxon signed-rank",
+        "statistic": 0.0,
+        "pvalue": 1.9073486328125e-06,
+        "significant": true,
+        "mean_diff": 18.25270198583603,
+        "median_diff": 17.61497724056244,
+        "ci95": [
+          16.085480560958388,
+          20.736590075194833
+        ],
+        "cohens_d": 3.327939965210175,
+        "pvalue_bh": 3.1789143880208335e-06,
+        "significant_bh": true
+      }
+    }
+  },
+  {
+    "baseline": "diff_heuristic",
+    "n_paired": 20,
+    "results": {
+      "prediction_agreement_mcnemar": {
+        "test": "McNemar (exact)",
+        "statistic": 1.0,
+        "pvalue": 0.21875,
+        "significant": false,
+        "contingency_table": [
+          [
+            14,
+            5
+          ],
+          [
+            1,
+            0
+          ]
+        ],
+        "asqa_rate": 0.95,
+        "baseline_rate": 0.75,
+        "diff": 0.19999999999999996,
+        "ci95": [
+          0.0,
+          0.44999999999999996
+        ],
+        "cohens_h": 0.596170739400335,
+        "pvalue_bh": 0.2734375,
+        "significant_bh": false
+      },
+      "correctness_mcnemar": {
+        "test": "McNemar (exact)",
+        "statistic": 2.0,
+        "pvalue": 0.6875,
+        "significant": false,
+        "contingency_table": [
+          [
+            7,
+            2
+          ],
+          [
+            4,
+            7
+          ]
+        ],
+        "asqa_rate": 0.45,
+        "baseline_rate": 0.55,
+        "diff": -0.10000000000000003,
+        "ci95": [
+          -0.35,
+          0.14999999999999997
+        ],
+        "cohens_h": -0.2003348423231197,
+        "pvalue_bh": 0.6875,
+        "significant_bh": false
+      },
+      "valid_test_mcnemar": {
+        "test": "McNemar (exact)",
+        "statistic": 0.0,
+        "pvalue": 1.9073486328125e-06,
+        "significant": true,
+        "contingency_table": [
+          [
+            0,
+            0
+          ],
+          [
+            20,
+            0
+          ]
+        ],
+        "asqa_rate": 0.0,
+        "baseline_rate": 1.0,
+        "diff": -1.0,
+        "ci95": [
+          -1.0,
+          -1.0
+        ],
+        "cohens_h": -3.141466162480757,
+        "pvalue_bh": 3.1789143880208335e-06,
+        "significant_bh": true
+      },
+      "cost_wilcoxon": {
+        "test": "Wilcoxon signed-rank",
+        "statistic": 0.0,
+        "pvalue": 1.9073486328125e-06,
+        "significant": true,
+        "mean_diff": 0.048453420000000004,
+        "median_diff": 0.04630229999999999,
+        "ci95": [
+          0.04337862775,
+          0.054361101999999994
+        ],
+        "cohens_d": 3.7306019653045985,
+        "pvalue_bh": 3.1789143880208335e-06,
+        "significant_bh": true
+      },
+      "mttr_wilcoxon": {
+        "test": "Wilcoxon signed-rank",
+        "statistic": 0.0,
+        "pvalue": 1.9073486328125e-06,
+        "significant": true,
+        "mean_diff": 41.50469030141831,
+        "median_diff": 39.85567271709442,
+        "ci95": [
+          38.595675906538965,
+          44.610154930949214
+        ],
+        "cohens_d": 5.847324949351383,
+        "pvalue_bh": 3.1789143880208335e-06,
+        "significant_bh": true
+      }
+    }
+  },
+  {
+    "baseline": "gpt4o",
+    "n_paired": 20,
+    "results": {
+      "prediction_agreement_mcnemar": {
+        "test": "McNemar (exact)",
+        "statistic": 0.0,
+        "pvalue": 1.0,
+        "significant": false,
+        "contingency_table": [
+          [
+            19,
+            0
+          ],
+          [
+            1,
+            0
+          ]
+        ],
+        "asqa_rate": 0.95,
+        "baseline_rate": 1.0,
+        "diff": -0.050000000000000044,
+        "ci95": [
+          -0.15000000000000002,
+          0.0
+        ],
+        "cohens_h": -0.45096356624044054,
+        "pvalue_bh": 1.0,
+        "significant_bh": false
+      },
+      "correctness_mcnemar": {
+        "test": "McNemar (exact)",
+        "statistic": 0.0,
+        "pvalue": 1.0,
+        "significant": false,
+        "contingency_table": [
+          [
+            9,
+            0
+          ],
+          [
+            1,
+            10
+          ]
+        ],
+        "asqa_rate": 0.45,
+        "baseline_rate": 0.5,
+        "diff": -0.04999999999999999,
+        "ci95": [
+          -0.15000000000000002,
+          0.0
+        ],
+        "cohens_h": -0.10016742116155997,
+        "pvalue_bh": 1.0,
+        "significant_bh": false
+      },
+      "valid_test_mcnemar": {
+        "test": "McNemar (exact)",
+        "statistic": 0.0,
+        "pvalue": 1.9073486328125e-06,
+        "significant": true,
+        "contingency_table": [
+          [
+            0,
+            0
+          ],
+          [
+            20,
+            0
+          ]
+        ],
+        "asqa_rate": 0.0,
+        "baseline_rate": 1.0,
+        "diff": -1.0,
+        "ci95": [
+          -1.0,
+          -1.0
+        ],
+        "cohens_h": -3.141466162480757,
+        "pvalue_bh": 4.76837158203125e-06,
+        "significant_bh": true
+      },
+      "cost_wilcoxon": {
+        "test": "Wilcoxon signed-rank",
+        "statistic": 0.0,
+        "pvalue": 1.9073486328125e-06,
+        "significant": true,
+        "mean_diff": 0.048453420000000004,
+        "median_diff": 0.04630229999999999,
+        "ci95": [
+          0.04337862775,
+          0.054361101999999994
+        ],
+        "cohens_d": 3.7306019653045985,
+        "pvalue_bh": 4.76837158203125e-06,
+        "significant_bh": true
+      },
+      "mttr_wilcoxon": {
+        "test": "Wilcoxon signed-rank",
+        "statistic": 12.0,
+        "pvalue": 0.000133514404296875,
+        "significant": true,
+        "mean_diff": 20.748416423797607,
+        "median_diff": 25.026057600975037,
+        "ci95": [
+          13.726582214236256,
+          26.258364489078524
+        ],
+        "cohens_d": 1.4163052887980632,
+        "pvalue_bh": 0.00022252400716145834,
+        "significant_bh": true
+      }
+    }
+  },
+  {
+    "baseline": "multistep",
+    "n_paired": 20,
+    "results": {
+      "prediction_agreement_mcnemar": {
+        "test": "McNemar (exact)",
+        "statistic": 0.0,
+        "pvalue": 0.0078125,
+        "significant": true,
+        "contingency_table": [
+          [
+            11,
+            8
+          ],
+          [
+            0,
+            1
+          ]
+        ],
+        "asqa_rate": 0.95,
+        "baseline_rate": 0.55,
+        "diff": 0.3999999999999999,
+        "ci95": [
+          0.19999999999999996,
+          0.6000000000000001
+        ],
+        "cohens_h": 1.0196020938370738,
+        "pvalue_bh": 0.009765625,
+        "significant_bh": true
+      },
+      "correctness_mcnemar": {
+        "test": "McNemar (exact)",
+        "statistic": 2.0,
+        "pvalue": 0.2890625,
+        "significant": false,
+        "contingency_table": [
+          [
+            3,
+            6
+          ],
+          [
+            2,
+            9
+          ]
+        ],
+        "asqa_rate": 0.45,
+        "baseline_rate": 0.25,
+        "diff": 0.2,
+        "ci95": [
+          -0.050000000000000044,
+          0.45000000000000007
+        ],
+        "cohens_h": 0.4234313544367392,
+        "pvalue_bh": 0.2890625,
+        "significant_bh": false
+      },
+      "valid_test_mcnemar": {
+        "test": "McNemar (exact)",
+        "statistic": 0.0,
+        "pvalue": 1.9073486328125e-06,
+        "significant": true,
+        "contingency_table": [
+          [
+            0,
+            0
+          ],
+          [
+            20,
+            0
+          ]
+        ],
+        "asqa_rate": 0.0,
+        "baseline_rate": 1.0,
+        "diff": -1.0,
+        "ci95": [
+          -1.0,
+          -1.0
+        ],
+        "cohens_h": -3.141466162480757,
+        "pvalue_bh": 4.76837158203125e-06,
+        "significant_bh": true
+      },
+      "cost_wilcoxon": {
+        "test": "Wilcoxon signed-rank",
+        "statistic": 0.0,
+        "pvalue": 1.9073486328125e-06,
+        "significant": true,
+        "mean_diff": 0.048453420000000004,
+        "median_diff": 0.04630229999999999,
+        "ci95": [
+          0.04337862775,
+          0.054361101999999994
+        ],
+        "cohens_d": 3.7306019653045985,
+        "pvalue_bh": 4.76837158203125e-06,
+        "significant_bh": true
+      },
+      "mttr_wilcoxon": {
+        "test": "Wilcoxon signed-rank",
+        "statistic": 18.0,
+        "pvalue": 0.0004825592041015625,
+        "significant": true,
+        "mean_diff": 9.217364621162414,
+        "median_diff": 9.219842433929443,
+        "ci95": [
+          5.254598093628884,
+          13.046771833002568
+        ],
+        "cohens_d": 1.0195291925578247,
+        "pvalue_bh": 0.0008042653401692709,
+        "significant_bh": true
+      }
+    }
+  }
+]

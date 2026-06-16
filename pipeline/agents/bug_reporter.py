@@ -11,6 +11,8 @@ import json
 import os
 from langchain_core.messages import SystemMessage, HumanMessage
 from pipeline.state import ASQAState
+from pipeline.agents._json_utils import parse_json_response
+from evaluation.cost_tracker import track_node
 
 
 def bug_reporter_node(state: ASQAState) -> dict:
@@ -23,14 +25,12 @@ def bug_reporter_node(state: ASQAState) -> dict:
     Returns:
         Partial state update dict with bug_report and final_status
     """
-    from langchain_openai import AzureChatOpenAI
+    from langchain_openai import ChatOpenAI
 
-    model = AzureChatOpenAI(
-        deployment_name="gpt-4.1-mini",
+    model = ChatOpenAI(
+        model="gpt-4.1-mini",
         temperature=0,
-        api_key=os.getenv("AZURE_OPENAI_API_KEY"),
-        api_version="2025-04-01-preview",
-        azure_endpoint=os.getenv("AZURE_OPENAI_ENDPOINT")
+        api_key=os.getenv("OPENAI_API_KEY"),
     )
 
     system_prompt = """You are a senior QA engineer writing a formal bug report.
@@ -73,27 +73,27 @@ Test execution result:
 Bug description (if available):
 {state.get("bug_description", "")}"""
 
-    try:
-        response = model.invoke([
+    with track_node(state, "bug_reporter", "gpt-4.1-mini") as box:
+        box["response"] = model.invoke([
             SystemMessage(content=system_prompt),
             HumanMessage(content=user_message),
         ])
-        response_text = response.content
-        # Strip markdown code fences if present
-        if response_text.startswith("```"):
-            response_text = response_text.split("\n", 1)[1]
-            if response_text.endswith("```"):
-                response_text = response_text[:-3]
-        bug_report = json.loads(response_text)
-    except (json.JSONDecodeError, Exception):
-        bug_report = {
-            "is_real_bug": state.get("test_passed") == False,
-            "severity": "medium",
-            "affected_method": "unknown",
-            "root_cause_hypothesis": "Unable to analyze",
-            "reproduction_steps": ["Run the generated test"],
-            "confidence": 0.5
+
+    try:
+        bug_report = parse_json_response(box["response"].content)
+        json_valid = True
+    except Exception:
+        bug_report = None
+        json_valid = False
+
+    if not json_valid:
+        update = {
+            "bug_report": None,
+            "final_status": "failed",
+            "agent_json_valid": {**(state.get("agent_json_valid") or {}), "bug_reporter": False},
         }
+        update.update(box["update"])
+        return update
 
     # Determine final_status
     is_real_bug = bug_report.get("is_real_bug", False)
@@ -106,7 +106,10 @@ Bug description (if available):
     else:
         final_status = "no_bug"
 
-    return {
+    update = {
         "bug_report": bug_report,
         "final_status": final_status,
+        "agent_json_valid": {**(state.get("agent_json_valid") or {}), "bug_reporter": True},
     }
+    update.update(box["update"])
+    return update

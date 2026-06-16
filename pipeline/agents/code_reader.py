@@ -12,6 +12,8 @@ import os
 from typing import Dict
 from langchain_core.messages import SystemMessage, HumanMessage
 from pipeline.state import ASQAState
+from pipeline.agents._json_utils import parse_json_response
+from evaluation.cost_tracker import track_node
 
 
 def code_reader_node(state: ASQAState) -> dict:
@@ -24,14 +26,12 @@ def code_reader_node(state: ASQAState) -> dict:
     Returns:
         Partial state update dict with risk_analysis populated
     """
-    from langchain_openai import AzureChatOpenAI
+    from langchain_openai import ChatOpenAI
 
-    model = AzureChatOpenAI(
-        deployment_name="gpt-4.1-mini",
+    model = ChatOpenAI(
+        model="gpt-4.1-mini",
         temperature=0,
-        api_key=os.getenv("AZURE_OPENAI_API_KEY"),
-        api_version="2025-04-01-preview",
-        azure_endpoint=os.getenv("AZURE_OPENAI_ENDPOINT")
+        api_key=os.getenv("OPENAI_API_KEY"),
     )
 
     system_prompt = """You are a senior software engineer specialising in code review and bug detection.
@@ -63,26 +63,20 @@ Bug description (if available): {state.get("bug_description", "")}
 Git diff:
 {state.get("diff", "")}"""
 
-    try:
-        response = model.invoke([
+    with track_node(state, "code_reader", "gpt-4.1-mini") as box:
+        box["response"] = model.invoke([
             SystemMessage(content=system_prompt),
             HumanMessage(content=user_message),
         ])
 
-        response_text = response.content
-        # Strip markdown code fences if present
-        if response_text.startswith("```"):
-            response_text = response_text.split("\n", 1)[1]
-            if response_text.endswith("```"):
-                response_text = response_text[:-3]
-        risk_analysis = json.loads(response_text)
-        return {"risk_analysis": risk_analysis}
+    try:
+        risk_analysis = parse_json_response(box["response"].content)
+        json_valid = True
+    except Exception:
+        risk_analysis = None
+        json_valid = False
 
-    except (json.JSONDecodeError, Exception) as e:
-        return {
-            "risk_analysis": {
-                "risky_methods": [{"name": "unknown", "file": "unknown", "risk_score": 0.5, "reason": "Unable to analyze"}],
-                "summary": "Analysis failed",
-                "language": state.get("language", "")
-            }
-        }
+    update = {"risk_analysis": risk_analysis}
+    update.update(box["update"])
+    update["agent_json_valid"] = {**(state.get("agent_json_valid") or {}), "code_reader": json_valid}
+    return update

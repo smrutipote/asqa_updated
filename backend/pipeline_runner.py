@@ -103,9 +103,9 @@ async def run_pipeline_streaming(code: str, language: str, description: str) -> 
             state.update(partial)
             output = _extract_agent_output(agent_id, state)
             yield AgentEvent(agent=agent_id, status="completed", data=output)
-        except Exception:
-            # Silently continue — errors are not shown to user
-            pass
+        except Exception as e:
+            error_msg = f"{type(e).__name__}: {str(e)[:400]}"
+            yield AgentEvent(agent=agent_id, status="error", message=error_msg)
 
     # Final summary
     elapsed = time.time() - state["pipeline_start_time"]

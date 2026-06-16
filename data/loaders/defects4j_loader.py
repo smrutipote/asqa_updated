@@ -221,10 +221,11 @@ def load_defects4j_bugs() -> Iterator[Dict]:
                     "bug_description": report_id or _get_bug_description(project_id, bug_id),
                     "failing_test": failing_test,
                     "split": "test",
+                    "gt_is_bug": True,
                 }
-                    
-                    yield bug_record
-                    
+
+                yield bug_record
+
             except Exception as e:
                 continue
 

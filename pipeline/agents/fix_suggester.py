@@ -10,6 +10,8 @@ import json
 import os
 from langchain_core.messages import SystemMessage, HumanMessage
 from pipeline.state import ASQAState
+from pipeline.agents._json_utils import parse_json_response
+from evaluation.cost_tracker import track_node
 
 
 def fix_suggester_node(state: ASQAState) -> dict:
@@ -63,27 +65,23 @@ Test output that exposed the bug:
 
 Produce a minimal patch that fixes this bug."""
 
-    try:
-        response = model.invoke([
+    with track_node(state, "fix_suggester", "claude-sonnet-4-20250514") as box:
+        box["response"] = model.invoke([
             SystemMessage(content=system_prompt),
             HumanMessage(content=user_message),
         ])
-        response_text = response.content
-        # Strip markdown code fences if present
-        if response_text.startswith("```"):
-            response_text = response_text.split("\n", 1)[1]
-            if response_text.endswith("```"):
-                response_text = response_text[:-3]
-        fix_result = json.loads(response_text)
-    except (json.JSONDecodeError, Exception):
-        fix_result = {
-            "reasoning": "Unable to analyze",
-            "fix_patch": "",
-            "fix_explanation": "Could not generate fix",
-            "confidence": 0.0
-        }
 
-    return {
+    try:
+        fix_result = parse_json_response(box["response"].content)
+        json_valid = True
+    except Exception:
+        fix_result = {}
+        json_valid = False
+
+    update = {
         "fix_patch": fix_result.get("fix_patch", ""),
         "fix_explanation": fix_result.get("fix_explanation", ""),
+        "agent_json_valid": {**(state.get("agent_json_valid") or {}), "fix_suggester": json_valid},
     }
+    update.update(box["update"])
+    return update

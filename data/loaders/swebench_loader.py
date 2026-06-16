@@ -38,6 +38,7 @@ def load_swebench_bugs() -> Iterator[Dict]:
                 "bug_description": row["problem_statement"],
                 "failing_test": row.get("test_patch", ""),
                 "split": split_name,
+                "gt_is_bug": True,
             }
             
             yield bug_record

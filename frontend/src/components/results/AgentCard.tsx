@@ -53,6 +53,17 @@ export function AgentCard({ name, model, status, message, defaultOpen = false, c
         </div>
       )}
 
+      {status === 'error' && message && (
+        <div className="border-t border-red-900/40 bg-red-950/30 px-5 py-3">
+          <p className="text-xs font-medium uppercase tracking-wide text-red-400">
+            Agent failed
+          </p>
+          <pre className="mt-1 whitespace-pre-wrap break-words font-mono text-sm text-red-300">
+            {message}
+          </pre>
+        </div>
+      )}
+
       <AnimatePresence initial={false}>
         {open && status === 'completed' && (
           <motion.div
@@ -68,8 +79,6 @@ export function AgentCard({ name, model, status, message, defaultOpen = false, c
           </motion.div>
         )}
       </AnimatePresence>
-
-      {/* Agent errors are hidden from the user */}
     </div>
   );
 }

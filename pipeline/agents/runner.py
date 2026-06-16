@@ -14,6 +14,7 @@ from typing import Literal
 from langchain_core.messages import HumanMessage
 from pipeline.state import ASQAState
 from pipeline.docker.sandbox import run_test_in_sandbox
+from evaluation.cost_tracker import track_node
 
 
 def runner_node(state: ASQAState) -> dict:
@@ -26,7 +27,7 @@ def runner_node(state: ASQAState) -> dict:
     Returns:
         Partial state update dict with test execution results
     """
-    from langchain_openai import AzureChatOpenAI
+    from langchain_openai import ChatOpenAI
 
     # Execute test in Docker sandbox
     try:
@@ -52,12 +53,10 @@ def runner_node(state: ASQAState) -> dict:
     test_output = f"{stdout}\n{stderr}"
 
     # Classify the result with GPT-4.1-mini
-    model = AzureChatOpenAI(
-        deployment_name="gpt-4.1-mini",
+    model = ChatOpenAI(
+        model="gpt-4.1-mini",
         temperature=0,
-        api_key=os.getenv("AZURE_OPENAI_API_KEY"),
-        api_version="2025-04-01-preview",
-        azure_endpoint=os.getenv("AZURE_OPENAI_ENDPOINT")
+        api_key=os.getenv("OPENAI_API_KEY"),
     )
 
     classification_prompt = f"""You are classifying the output of a test run.
@@ -74,38 +73,44 @@ Classify this result as EXACTLY ONE of:
 
 Return ONLY the classification string. Nothing else."""
 
+    cost_update = {}
     try:
-        response = model.invoke([HumanMessage(content=classification_prompt)])
-        classification = response.content.strip().strip('"').lower()
+        with track_node(state, "runner", "gpt-4.1-mini") as box:
+            box["response"] = model.invoke([HumanMessage(content=classification_prompt)])
+        classification = box["response"].content.strip().strip('"').lower()
+        cost_update = box["update"]
     except Exception:
         classification = "test_failure" if exit_code != 0 else "test_pass"
 
     # Return partial state update based on classification
     if classification == "test_failure" or (classification not in ["execution_error", "test_pass"] and exit_code != 0):
-        return {
+        update = {
             "test_passed": False,
             "test_exit_code": exit_code,
             "test_output": test_output,
             "execution_error": None,
         }
     elif classification == "execution_error":
-        return {
+        update = {
             "test_passed": False,
             "test_exit_code": exit_code,
             "test_output": test_output,
             "execution_error": test_output,
         }
     elif classification == "test_pass":
-        return {
+        update = {
             "test_passed": True,
             "test_exit_code": 0,
             "test_output": test_output,
             "execution_error": None,
         }
+    else:
+        update = {
+            "test_passed": False,
+            "test_exit_code": exit_code,
+            "test_output": test_output,
+            "execution_error": None,
+        }
 
-    return {
-        "test_passed": False,
-        "test_exit_code": exit_code,
-        "test_output": test_output,
-        "execution_error": None,
-    }
+    update.update(cost_update)
+    return update

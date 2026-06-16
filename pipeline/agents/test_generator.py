@@ -12,6 +12,7 @@ import os
 from typing import Optional
 from langchain_core.messages import SystemMessage, HumanMessage
 from pipeline.state import ASQAState
+from evaluation.cost_tracker import track_node
 
 
 def test_generator_node(state: ASQAState) -> dict:
@@ -74,11 +75,15 @@ Fix the test so it compiles and runs successfully. Keep the same test logic
 but fix the import/syntax/runtime error shown above."""
 
     try:
-        response = model.invoke([
-            SystemMessage(content=system_prompt),
-            HumanMessage(content=user_message),
-        ])
-    except Exception as e:
+        with track_node(state, "test_generator", "claude-sonnet-4-20250514") as box:
+            box["response"] = model.invoke([
+                SystemMessage(content=system_prompt),
+                HumanMessage(content=user_message),
+            ])
+        response = box["response"]
+        cost_update = box["update"]
+        json_valid = bool((response.content or "").strip())
+    except Exception:
         if language == "python":
             test_filename = f"test_asqa_{bug_id}.py"
         else:
@@ -87,6 +92,7 @@ but fix the import/syntax/runtime error shown above."""
             "generated_test": "def test_placeholder():\n    assert True",
             "test_filename": test_filename,
             "retry_count": retry_count + 1,
+            "agent_json_valid": {**(state.get("agent_json_valid") or {}), "test_generator": False},
         }
 
     test_code = response.content
@@ -98,8 +104,11 @@ but fix the import/syntax/runtime error shown above."""
     else:
         test_filename = f"test_asqa_{bug_id}"
 
-    return {
+    update = {
         "generated_test": test_code,
         "test_filename": test_filename,
         "retry_count": retry_count + 1,
+        "agent_json_valid": {**(state.get("agent_json_valid") or {}), "test_generator": json_valid},
     }
+    update.update(cost_update)
+    return update

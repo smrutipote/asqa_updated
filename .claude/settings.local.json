@@ -34,7 +34,9 @@
       "Bash(timeout 30 curl -s -N -X POST http://localhost:8000/api/analyze -H 'Content-Type: application/json' -d '{\"code\":\"def divide\\(a,b\\):\\\\n    return a/b\",\"language\":\"python\",\"description\":\"no zero check\"}')",
       "Bash(timeout 120 curl -s -N -X POST http://localhost:8000/api/analyze -H 'Content-Type: application/json' -d '{\"code\":\"def divide\\(a,b\\):\\\\n    return a/b\",\"language\":\"python\",\"description\":\"no zero division check\"}')",
       "Bash(timeout 180 curl -s -N -X POST http://localhost:8000/api/analyze -H 'Content-Type: application/json' -d '{\"code\":\"def divide\\(a,b\\):\\\\n    return a/b\",\"language\":\"python\",\"description\":\"no zero check\"}')",
-      "Bash(timeout 120 curl -s -N -X POST http://localhost:8000/api/analyze -H 'Content-Type: application/json' -d '{\"code\":\"def divide\\(a,b\\):\\\\n    return a/b\",\"language\":\"python\",\"description\":\"no zero check\"}')"
+      "Bash(timeout 120 curl -s -N -X POST http://localhost:8000/api/analyze -H 'Content-Type: application/json' -d '{\"code\":\"def divide\\(a,b\\):\\\\n    return a/b\",\"language\":\"python\",\"description\":\"no zero check\"}')",
+      "Bash(python *)",
+      "Bash(curl -s -N -X POST http://localhost:8000/api/analyze -H \"Content-Type: application/json\" -d @/tmp/test_payload.json --max-time 120)"
     ]
   }
 }

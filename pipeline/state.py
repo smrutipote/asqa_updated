@@ -33,6 +33,8 @@ class ASQAState(TypedDict, total=False):
     diff: str  # raw unified diff — the main input
     bug_description: str
     failing_test: str  # ground truth (used only for evaluation)
+    gt_is_bug: bool  # ground-truth label; True for bug records, False for benign
+    benign_category: Optional[str]  # populated for benign records only
 
     # ── AGENT 1 OUTPUT (Code Reader) ─────────────────────────────────────────
     risk_analysis: Optional[Dict]
@@ -71,7 +73,9 @@ class ASQAState(TypedDict, total=False):
     # ── PIPELINE METADATA (set automatically during runs) ────────────────────
     pipeline_start_time: Optional[float]  # time.time() at pipeline start
     pipeline_end_time: Optional[float]
-    total_cost_usd: Optional[float]  # computed from LangSmith tokens
+    total_cost_usd: Optional[float]  # sum of per-agent USD cost
+    agent_tokens: Dict  # {agent_name: {input, output, cost_usd, latency_s, calls}}
+    agent_json_valid: Dict  # {agent_name: bool} per-agent structured-output validity
     langsmith_run_id: Optional[str]
     error_message: Optional[str]  # set if pipeline crashed
     final_status: str  # "pending"|"bug_found"|"no_bug"|"failed"

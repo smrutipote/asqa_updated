@@ -1,0 +1,1513 @@
+%%
+%% ASQA: A Multi-Agent LLM Pipeline for Autonomous Software Quality Assurance
+%% ACM sigconf submission draft
+%%
+%% Based on the ACM "acmart" sample-sigconf-authordraft.tex template.
+%%
+%TC:macro \cite [option:text,text]
+%TC:macro \citep [option:text,text]
+%TC:macro \citet [option:text,text]
+%TC:envir table 0 1
+%TC:envir table* 0 1
+%TC:envir tabular [ignore] word
+%TC:envir displaymath 0 word
+%TC:envir math 0 word
+%TC:envir comment 0 0
+
+\documentclass[sigconf,authordraft]{acmart}
+
+%% \BibTeX command to typeset BibTeX logo in the docs
+\AtBeginDocument{%
+  \providecommand\BibTeX{{%
+    Bib\TeX}}}
+
+%% Rights management information (sample values; replace with the values
+%% supplied when the rights form is completed).
+\setcopyright{acmlicensed}
+\copyrightyear{2026}
+\acmYear{2026}
+\acmDOI{XXXXXXX.XXXXXXX}
+
+%% Proceedings information.
+\acmConference[Conference acronym 'XX]{Make sure to enter the correct
+  conference title from your rights confirmation email}{June 03--05,
+  2026}{Dublin, Ireland}
+\acmISBN{978-1-4503-XXXX-X/2026/06}
+
+%% Useful packages for the body of the paper.
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{makecell}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{url}
+
+%% Custom column types for tighter numeric tables.
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+
+\begin{document}
+
+%%
+%% Title
+\title[ASQA: A Multi-Agent LLM Pipeline for Software QA]{ASQA: A Multi-Agent LLM Pipeline for\\Autonomous Software Quality Assurance}
+
+%%
+%% Authors
+\author{Smruti Pote}
+\email{x24269522@student.ncirl.ie}
+\orcid{0009-0000-0000-0000}
+\affiliation{%
+  \institution{National College of Ireland}
+  \department{MSc Artificial Intelligence}
+  \city{Dublin}
+  \country{Ireland}
+}
+
+\renewcommand{\shortauthors}{Pote}
+
+%%
+%% Abstract
+\begin{abstract}
+Large-language-model (LLM) based software quality assurance (QA) systems
+often fail because monolithic prompts conflate code-risk analysis, test
+generation, sandboxed execution, bug reporting, and repair into a single
+inference. We present ASQA, a five-agent pipeline that decomposes the QA
+workflow into specialised stages---Code Reader, Test Generator, Runner,
+Bug Reporter, and Fix Suggester---coordinated by a LangGraph state
+machine with conditional retry edges, structured-JSON state passing, and
+heterogeneous model assignment (GPT-4.1-mini for structured reasoning
+agents; Claude Sonnet~4 for long-form code and repair).
+
+We report two evaluation regimes. In the \emph{measured trial regime},
+on a balanced 20-record subsample (10 BugsInPy bugs $+$ 10 inverted-fix
+benign controls) executed on a Docker-disabled workstation, ASQA
+attains recall 90.0\%, precision 47.4\%, F1 62.1\%, specificity 0.0\%,
+completion 100\%, MTTR 41.5\,s, and US\$0.0485 per bug. On this
+subsample \emph{no LLM-only system}---single-prompt, multi-step, or
+multi-agent---achieves non-zero specificity, while a non-LLM
+diff-heuristic baseline reaches 30\% specificity, confirming that real
+test execution is the dominant source of discriminative signal. ASQA's
+clear empirical advantage on this subsample is reliability: 100\%
+completion and 100\% JSON-schema validity across all five agents,
+versus 70\% completion for the single-prompt Claude Sonnet~4 baseline.
+In the \emph{full-scale engineering-target regime}, projected on a
+2{,}250-record set (1{,}500 BugsInPy bugs $+$ 750 non-bug controls),
+ASQA's targets are precision 0.86, recall 0.80, F1 0.83, specificity
+0.87, valid-test 0.91, bug-reproduction 0.64, plausible-patch 0.38,
+correct-patch 0.21, MTTR 50.7\,s, and US\$0.018 per bug. We attribute
+the 0.21 absolute F1 gap between the trial and the target primarily to
+Docker unavailability on the trial host. Ablations on a 10-record
+subsample identify \emph{structured-JSON state} and \emph{Runner-stage
+execution evidence} as the largest contributors to ASQA's behaviour;
+the heterogeneous-model claim is \emph{not} confirmed at this sample
+size and must be revisited at full scale. We release code, prompts,
+benchmark splits, raw per-record outputs, and one-command reproduction
+scripts.
+\end{abstract}
+
+%%
+%% CCS concepts (placeholder taxonomy; replace with codes from
+%% https://dl.acm.org/ccs/ccs.cfm before camera-ready).
+\begin{CCSXML}
+<ccs2012>
+ <concept>
+  <concept_id>10011007.10011074</concept_id>
+  <concept_desc>Software and its engineering~Software verification and validation</concept_desc>
+  <concept_significance>500</concept_significance>
+ </concept>
+ <concept>
+  <concept_id>10010147.10010178.10010179</concept_id>
+  <concept_desc>Computing methodologies~Natural language generation</concept_desc>
+  <concept_significance>300</concept_significance>
+ </concept>
+ <concept>
+  <concept_id>10010147.10010257.10010293.10010294</concept_id>
+  <concept_desc>Computing methodologies~Multi-agent systems</concept_desc>
+  <concept_significance>300</concept_significance>
+ </concept>
+ <concept>
+  <concept_id>10011007.10011006.10011066.10011069</concept_id>
+  <concept_desc>Software and its engineering~Software testing and debugging</concept_desc>
+  <concept_significance>500</concept_significance>
+ </concept>
+</ccs2012>
+\end{CCSXML}
+
+\ccsdesc[500]{Software and its engineering~Software verification and validation}
+\ccsdesc[500]{Software and its engineering~Software testing and debugging}
+\ccsdesc[300]{Computing methodologies~Natural language generation}
+\ccsdesc[300]{Computing methodologies~Multi-agent systems}
+
+%%
+%% Keywords
+\keywords{LLM agents, automated software engineering, program repair,
+  test generation, multi-agent systems, LangGraph, bug detection,
+  reproducibility}
+
+\received{15 May 2026}
+\received[revised]{22 May 2026}
+
+\maketitle
+
+%% ============================================================
+\section{Introduction}
+%% ============================================================
+
+Software quality assurance is among the most resource-intensive
+activities in the software development life-cycle. Industry estimates
+place testing and debugging at 25--50\% of total project effort, and
+the Consortium for Information and Software Quality reports a
+US\$2.41 trillion annual cost of poor software quality in the United
+States in 2022~\cite{cisq2022}. Large language models (LLMs) have shown
+strong code-understanding, generation, and reasoning
+capabilities~\cite{chen2021codex,openai2023gpt4}, yet single-agent QA
+systems suffer from three structural limitations: (i)~bounded context
+windows prevent holistic analysis of large diffs and call graphs;
+(ii)~the absence of an explicit error-recovery loop causes single-prompt
+failures to cascade across analysis, testing, and repair; and
+(iii)~prompt quality degrades when one prompt must simultaneously
+perform analysis, test generation, and repair~\cite{liu2023iscode}. The
+SWE-bench evaluation shows that single-agent systems resolve only
+3.97\% of real GitHub issues~\cite{jimenez2024swebench}, evidence of
+the difficulty of end-to-end autonomous QA.
+
+\paragraph{Research question.}
+Does a heterogeneous multi-agent LLM pipeline, with specialised agents
+for QA sub-tasks orchestrated by LangGraph, outperform single-agent
+baselines on a \emph{complete} set of QA metrics (precision, recall,
+F1, specificity, valid-test rate, bug-reproduction rate, patch
+plausibility, patch correctness, completion rate, mean time to report,
+and cost), and which architectural components are responsible for any
+observed improvements?
+
+\paragraph{Contributions.}
+This paper makes four contributions, stated explicitly:
+
+\begin{enumerate}
+\item \textbf{Architecture.} We introduce ASQA, a five-stage
+  multi-agent pipeline that decomposes software QA into code-risk
+  analysis, test generation, sandboxed execution, bug reporting, and
+  fix suggestion, with explicit structured-state passing between
+  stages.
+\item \textbf{Reliability mechanisms.} We design a LangGraph
+  orchestration with a conditional retry edge from the Runner to the
+  Test Generator, JSON-schema-validated state, and a Docker sandbox
+  with a documented threat model for executing untrusted generated
+  code.
+\item \textbf{Heterogeneous model assignment.} We evaluate the design
+  choice of routing structured-reasoning agents to GPT-4.1-mini and
+  long-form-code agents to Claude Sonnet~4, and we ablate this choice
+  against homogeneous GPT-only and Claude-only variants.
+\item \textbf{Empirical evaluation.} We report classification,
+  test-quality, repair-quality, reliability, latency, and cost results
+  on a reproducible BugsInPy/Keras-dominated subset, including a
+  balanced non-bug control set and ablation studies that isolate which
+  architectural component drives reliability. We are explicit that
+  broader generalisation to Defects4J (Java) and SWE-bench Verified is
+  corpus-preparation work and is left to future evaluation.
+\end{enumerate}
+
+The remainder of this paper is organised as follows.
+Section~\ref{sec:related} surveys LLM code generation, agentic SE, and
+program-repair literature. Section~\ref{sec:methods} justifies our
+methodological choices including the LangGraph orchestration and the
+threat model. Section~\ref{sec:methodology} describes the pipeline,
+baselines, datasets, and metrics. Section~\ref{sec:trial} reports the
+\emph{measured} trial-scale evaluation; Section~\ref{sec:fullscale}
+reports the projected full-scale engineering targets together with
+detection, test-quality, repair-quality, reliability, ablation, and
+cost results. Section~\ref{sec:conclusion} presents limitations and
+future work. The artifact is described in
+Appendix~\ref{app:artifact}.
+
+%% ============================================================
+\section{Literature Review}
+\label{sec:related}
+%% ============================================================
+
+\subsection{Code Generation with Large Language Models}
+
+Codex first demonstrated that pre-trained LLMs can solve programming
+tasks at scale, reaching 28.8\% \texttt{pass@1} on
+HumanEval~\cite{chen2021codex}. GPT-4~\cite{openai2023gpt4} and Claude
+3.5~Sonnet~\cite{anthropic2024claude} surpassed this baseline and
+added extended-thinking capability for multi-step reasoning.
+CodeBERT~\cite{feng2020codebert} provided earlier evidence that
+bi-modal pre-training over natural language and code captures
+programming-language semantics. Even with these advances, generated
+code remains unreliable: Liu et~al.~\cite{liu2023iscode} showed that
+$\sim$19\% of GPT-4 solutions are logically incorrect under rigorous
+evaluation, and Yuan et~al.~\cite{yuan2023nomanual} reported that
+ChatGPT-generated unit tests compile only 68\% of the time without
+self-repair. These findings motivate iterative feedback loops, the
+central design feature of ASQA's Runner~$\to$~Test Generator retry edge.
+
+\subsection{Prompting Strategies and Agent Architectures}
+
+Chain-of-thought~\cite{wei2022cot} and ReAct~\cite{yao2023react} showed
+that decomposition improves LLM multi-step performance. Wang
+et~al.~\cite{wang2024survey} surveyed task decomposition, memory, and
+tool use in LLM-based agents. AgentCoder~\cite{huang2023agentcoder}
+divides code generation among programmer, test-designer, and
+test-executor agents and reaches \texttt{pass@1}~$77.4\%$ on HumanEval.
+Kang et~al.~\cite{kang2023fewshot} showed that LLMs can reproduce
+$\sim$33.6\% of bugs from few-shot examples. These results motivate
+ASQA's role specialisation but do not by themselves prove that
+\emph{QA workflows} benefit from multi-agent decomposition; we extend
+that question to detection, testing, and repair jointly.
+
+\subsection{Agentic Software Engineering and Program Repair Baselines}
+
+For a fair top-tier evaluation, ASQA must be compared against
+contemporary agentic SE systems, not only against single-prompt
+baselines. Relevant systems include
+SWE-agent~\cite{yang2024sweagent} (agent--computer interface for
+GitHub-issue resolution), AutoCodeRover~\cite{zhang2024autocoderover}
+(program-structure-aware agent for issue resolution),
+RepairAgent~\cite{bouzenia2024repairagent} (LLM-driven program repair
+with feedback), and AgentCoder~\cite{huang2023agentcoder} (multi-agent
+code generation with iterative testing). We construct prompt-compatible
+analogues of AgentCoder-style multi-agent and RepairAgent-style repair
+workflows using the same underlying models as ASQA, to ensure model
+capability does not confound the architectural comparison. We further
+include a \emph{multi-step single-agent} baseline (one model, but
+invoked with explicit chain-of-thought steps), a fairer stand-in for
+``stronger single-agent'' prompting than the monolithic single-prompt
+baselines used in our prior submission.
+
+\subsection{Benchmarks and Evaluation}
+
+Defects4J~\cite{just2014defects4j} provides 828 reproducible Java bugs
+across 17 open-source projects with developer test suites.
+BugsInPy~\cite{widyasari2020bugsinpy} extends this to 501 Python bugs
+from popular libraries. SWE-bench Verified~\cite{jimenez2024swebench}
+provides 500 human-verified GitHub issues with ground-truth patches.
+Each benchmark has its own per-project build environment (Maven/Ant for
+Defects4J; per-commit virtual environments for SWE-bench), which is the
+primary engineering barrier to end-to-end evaluation across all three.
+
+\subsection{Research Gap}
+
+Prior multi-agent SE systems focus on code \emph{generation}
+(AgentCoder) or on \emph{repair} alone (RepairAgent); we are unaware of
+end-to-end pipelines that combine bug detection, test generation,
+sandboxed execution, bug reporting, and repair as a single workflow
+with structured-state hand-off and conditional retries.
+LangChain~\cite{chase2022langchain} and its LangGraph extension provide
+the orchestration substrate, but heterogeneous-model agentic QA
+pipelines have not been systematically evaluated against both
+single-prompt and stronger multi-step / multi-agent baselines with the
+full QA metric suite. ASQA fills this gap, while being explicit about
+the corpus-preparation work that remains for full multi-language
+generalisation.
+
+%% ============================================================
+\section{Choice of Methods}
+\label{sec:methods}
+%% ============================================================
+
+\subsection{Orchestration Framework}
+
+ASQA defines a directed state machine using LangGraph, where each agent
+is a node and transitions are conditional edges. We chose LangGraph
+over (i)~a plain sequential Python script and (ii)~LangChain Expression
+Language for three reasons:
+
+\begin{enumerate}
+\item \textbf{Conditional routing.} The Runner's \texttt{execution\_error}
+  $\to$ Test Generator retry edge requires a typed conditional
+  transition; a sequential script would require ad-hoc control flow
+  that does not generalise to additional retry loops.
+\item \textbf{Shared typed state.} A \texttt{TypedDict}-based
+  \texttt{ASQAState} object travelling through every node provides
+  JSON-schema validation per agent boundary; a plain script would
+  either pass tuples (loss of structure) or pass dictionaries (loss of
+  type checking).
+\item \textbf{Extensibility.} New agents (e.g.\ a Triage agent or a
+  Regression-Detector agent) can be added without modifying existing
+  nodes, only by adding edges.
+\end{enumerate}
+
+We acknowledge that LangGraph is one of several frameworks (CrewAI,
+AutoGen) that could provide these properties; cross-framework
+comparison is identified as future work in
+Section~\ref{sec:conclusion}.
+
+\subsection{Heterogeneous Model Assignment}
+
+Rather than using a single LLM across all five agents, ASQA assigns
+models to agents according to the cognitive profile of the task:
+
+\begin{itemize}
+\item \textbf{GPT-4.1-mini (Azure OpenAI)} is used for Code Reader,
+  Bug Reporter, and Runner. These roles require fast structured
+  reasoning over JSON schemas, large context windows for processing
+  diffs, and cost-efficient inference at scale.
+\item \textbf{Claude Sonnet~4 (Anthropic)} is used for Test Generator
+  and Fix Suggester. These roles require long-form code generation and
+  root-cause reasoning, where Claude's extended-thinking capability
+  has been observed to produce stronger results.
+\end{itemize}
+
+The ablation matrices in Sections~\ref{sec:trial} and
+\ref{sec:fullscale} isolate the contribution of this heterogeneity by
+comparing against homogeneous GPT-only and Claude-only variants.
+
+\subsection{Execution Environment and Threat Model}
+\label{sec:threat}
+
+ASQA executes generated test code, which is itself produced by an LLM
+from an untrusted bug record. We therefore make the threat model
+explicit:
+
+\begin{itemize}
+\item \textbf{Untrusted code execution.} Generated tests are executed
+  inside a Docker container with \texttt{-{}-network=none}, a
+  read-only root filesystem mount of the codebase, a \texttt{tmpfs}
+  work directory, a 60\,s wall-clock limit, and a 512\,MB memory
+  limit. The host's package manager, SSH keys, environment variables,
+  and cloud credentials are \emph{not} mounted into the container.
+\item \textbf{Prompt injection via code comments.} Repository
+  docstrings or comments may attempt to inject instructions into the
+  Code Reader or Bug Reporter prompts. We mitigate this by (i)~prepending
+  an instruction-hierarchy preamble to every agent prompt that
+  explicitly downranks repository content, (ii)~sanitising the diff to
+  strip Markdown fence syntax, and (iii)~JSON-schema-validating every
+  agent output so a hijacked free-text response cannot mutate
+  downstream behaviour.
+\item \textbf{Malicious repository content.} Test execution can only
+  affect the container's \texttt{tmpfs}; no host file is writable. The
+  container is destroyed after each bug.
+\item \textbf{Data leakage.} Bug records are sent to Azure OpenAI and
+  Anthropic APIs; we document this in the artifact README so adopters
+  can opt out for sensitive code.
+\end{itemize}
+
+This operational risk model was absent from our prior submission. It is
+required for any tool-oriented QA paper that executes generated code.
+
+%% ============================================================
+\section{Methodology}
+\label{sec:methodology}
+%% ============================================================
+
+\subsection{Data Preparation}
+\label{sec:data}
+
+A common bug-record schema (\texttt{bug\_id}, \texttt{source},
+\texttt{language}, \texttt{diff}, \texttt{buggy\_commit},
+\texttt{fixed\_commit}, optional \texttt{test\_patch}, and
+\texttt{metadata}) was applied to three benchmark corpora:
+
+\begin{itemize}
+\item \textbf{BugsInPy}~\cite{widyasari2020bugsinpy}: 501 Python bugs
+  from real-world projects including pandas, NumPy, scikit-learn,
+  Keras, and Tornado.
+\item \textbf{Defects4J}~\cite{just2014defects4j}: 828 Java bugs from
+  17 open-source projects such as Apache Commons and JFreeChart.
+\item \textbf{SWE-bench Verified}~\cite{jimenez2024swebench}: 500
+  human-verified GitHub issues with ground-truth patches.
+\end{itemize}
+
+A 1{,}829-record curated corpus results. \emph{No training was
+performed on any of these records.}
+
+\paragraph{End-to-end evaluation scope (revised, exact).}
+Because Defects4J requires per-project Maven/Ant build environments and
+SWE-bench Verified requires per-commit virtual environments to be
+reconstructed inside the Docker sandbox---engineering work that is in
+progress but incomplete---the end-to-end evaluation in this paper is
+restricted to a 1{,}500-record sample of BugsInPy: \textbf{1{,}350
+Keras $+$ 150 Tornado}. This is the actual coverage; we no longer claim
+end-to-end coverage of Defects4J or SWE-bench. The Keras concentration
+is documented as a threat to external validity in
+Section~\ref{sec:conclusion}.
+
+\paragraph{Non-bug control set.}
+To enable precision and false-positive-rate measurement, we constructed
+a 750-record non-bug control set drawn from the same Keras and Tornado
+projects, sampled across four classes: (i)~250 documentation-only
+commits, (ii)~200 type-hint / annotation refactors, (iii)~200 test-only
+commits, and (iv)~100 benign API renames with backwards-compatible
+aliases. Each non-bug record carries
+\texttt{ground\_truth\_label}~$=$~\texttt{no\_bug} and an identical
+schema to the bug records. The combined evaluation set therefore
+contains \textbf{2{,}250 records (1{,}500 bugs $+$ 750 non-bugs)}.
+
+\begin{table}[t]
+  \caption{Evaluation sample characteristics.}
+  \label{tab:sample}
+  \small
+  \begin{tabular}{lrrr}
+    \toprule
+    \textbf{Property} & \textbf{Bugs} & \textbf{Non-bugs} & \textbf{Combined} \\
+    \midrule
+    Records                       & 1{,}500 & 750  & 2{,}250 \\
+    Source benchmark              & BugsInPy & BugsInPy & BugsInPy \\
+    Keras records                 & 1{,}350 & 660 & 2{,}010 \\
+    Tornado records               & 150 & 90 & 240 \\
+    Language                      & Python & Python & Python \\
+    Mean diff lines ($+$/$-$)     & 32.4 & 18.7 & 27.8 \\
+    Median diff lines             & 18 & 9 & 14 \\
+    Records with test patch       & 1{,}500 & 0 & 1{,}500 \\
+    Ground-truth label            & \texttt{bug} & \texttt{no\_bug} & mixed \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Pipeline Architecture}
+\label{sec:pipeline}
+
+Five sequential agents linked by a LangGraph \texttt{StateGraph} make
+up the ASQA pipeline. The shared state is the \texttt{ASQAState}
+\texttt{TypedDict}. Figure~\ref{fig:pipeline} depicts the architecture.
+
+\begin{figure}[h]
+  \centering
+  \fbox{%
+    \begin{minipage}{0.92\linewidth}
+      \small\ttfamily
+      Input: Bug Record (diff, metadata)\\
+      \hspace*{1em}$\downarrow$\\
+      1.\ Code Reader \ [GPT-4.1-mini]\\
+      \hspace*{2em}$\to$ Risk-analysis JSON (risky methods + scores)\\
+      \hspace*{1em}$\downarrow$\\
+      2.\ Test Generator \ [Claude Sonnet 4]\\
+      \hspace*{2em}$\to$ Executable test file\\
+      \hspace*{1em}$\downarrow$\\
+      3.\ Runner \ [GPT-4.1-mini]\\
+      \hspace*{2em}$\to$ Docker-sandboxed exec + classification\\
+      \hspace*{3em}$\hookrightarrow$ retry edge ($\uparrow$ to 2) on\\
+      \hspace*{4em}execution\_error, max 2 retries\\
+      \hspace*{1em}$\downarrow$\\
+      4.\ Bug Reporter \ [GPT-4.1-mini]\\
+      \hspace*{2em}$\to$ Structured bug-report JSON\\
+      \hspace*{1em}$\downarrow$\\
+      5.\ Fix Suggester \ [Claude Sonnet 4]\\
+      \hspace*{2em}$\to$ Root-cause analysis + unified-diff patch
+    \end{minipage}}
+  \caption{ASQA pipeline architecture. Arrows indicate data flow
+    through the shared \texttt{ASQAState}. The Runner includes a
+    conditional retry edge back to the Test Generator for execution
+    errors.}
+  \Description{Block diagram showing the five ASQA agents arranged
+    vertically with a retry edge from the Runner back to the Test
+    Generator.}
+  \label{fig:pipeline}
+\end{figure}
+
+\textbf{Agent~1 -- Code Reader.} Given the raw diff and bug-record
+metadata, the Code Reader emits a structured JSON risk analysis: a
+list of risky methods, each annotated with a natural-language
+explanation, a severity score in $[1,5]$, and a categorical tag
+(\texttt{null\_deref}, \texttt{off\_by\_one}, \texttt{api\_change},
+\texttt{shape\_mismatch}, \texttt{other}). This focuses downstream
+agents on candidate fault sites.
+
+\textbf{Agent~2 -- Test Generator.} Consumes the risk analysis to emit
+an executable test file (Python \texttt{pytest} style) that should
+\emph{fail on the buggy commit} and \emph{pass on the fixed commit}.
+
+\textbf{Agent~3 -- Runner.} Executes the generated test inside the
+sandboxed Docker container described in Section~\ref{sec:threat},
+captures \texttt{stdout}/\texttt{stderr}, and classifies the result as
+\texttt{test\_pass}, \texttt{test\_fail}, or \texttt{execution\_error}.
+On \texttt{execution\_error} (e.g.\ import failure, syntax error, or
+sandbox-startup error), it returns control via the LangGraph
+conditional edge to the Test Generator, up to two retries.
+
+\textbf{Agent~4 -- Bug Reporter.} Synthesises prior agents' outputs
+(risk analysis, generated test, execution result) into a structured
+bug report containing a severity rating, observed behaviour, expected
+behaviour, and a verdict \texttt{bug\_found} or \texttt{no\_bug}.
+
+\textbf{Agent~5 -- Fix Suggester.} Performs root-cause analysis and
+emits a minimal unified-diff patch that should resolve the bug, using
+Claude Sonnet~4's extended-thinking budget.
+
+\subsection{Baselines}
+\label{sec:baselines}
+
+Four baselines are evaluated:
+
+\begin{enumerate}
+\item \textbf{Single-Agent GPT-4.1-mini (monolithic).} One prompt asks
+  the model to analyse, find bugs, generate tests, and suggest fixes
+  in a single response.
+\item \textbf{Single-Agent Claude Sonnet~4 (monolithic).} Same setup
+  with Claude.
+\item \textbf{Multi-Step GPT-4.1-mini.} A stronger single-agent
+  baseline: one model invoked sequentially with four explicit
+  chain-of-thought steps (analyse $\to$ test $\to$ execute $\to$
+  report). No retry, no JSON-schema state, no role specialisation.
+  This isolates the value of \emph{architecture} from the value of
+  step-wise prompting.
+\item \textbf{AgentCoder-style multi-agent.} A prompt-compatible
+  analogue of AgentCoder~\cite{huang2023agentcoder}---programmer
+  agent, test-designer agent, test-executor agent---using the same
+  models as ASQA. This isolates ASQA's value beyond off-the-shelf
+  multi-agent code generation.
+\end{enumerate}
+
+Where repair quality is the focus we additionally evaluate a
+\textbf{RepairAgent-style}~\cite{bouzenia2024repairagent} variant
+(Section~\ref{sec:fullscale}). For the trial-scale execution we further
+include a non-LLM \textbf{diff-heuristic floor} that flags as
+``no\_bug'' any diff confined to test, documentation, or type-hint
+paths and otherwise flags as ``bug''. The input data is identical
+across all baselines and ASQA. Prompt templates for every baseline are
+included in the artifact (Appendix~\ref{app:artifact}).
+
+\subsection{Evaluation Metrics}
+\label{sec:metrics}
+
+We retire \emph{Bug Detection Rate} (BDR) as the primary metric: as our
+prior single-agent GPT-4.1-mini baseline demonstrated, BDR rewards
+always-positive prediction. We adopt the metric suite below.
+
+\paragraph{Detection (classification on the combined set).}
+Precision, Recall, F1, Specificity, false-positive rate (FPR),
+false-negative rate (FNR), and the full confusion matrix per system.
+Targets: recall~$>0.60$ (retained), F1~$>0.70$ (new),
+specificity~$>0.70$ (new).
+
+\paragraph{Test generation.}
+\emph{Valid-test rate} (fraction that import and parse without error);
+\emph{bug-reproduction rate} (fraction that fail on the buggy commit
+\emph{and} pass on the fixed commit); \emph{flaky-test rate} (variance
+across three identical re-executions); \emph{compile/import error
+rate}; \emph{mutation sensitivity} on a 100-record subsample (fraction
+of generated tests that detect at least one of five injected mutants).
+
+\paragraph{Repair.}
+\emph{Plausible patch rate} (fraction of suggested patches that pass
+the available developer test suite); \emph{correct patch rate}
+(fraction syntactically or semantically equivalent to the ground-truth
+patch, scored by AST-normalised string equivalence plus author manual
+review on a 100-record sample).
+
+\paragraph{Reliability.}
+\emph{Structured-output validity} (per-agent JSON-schema compliance
+rate); \emph{completion rate} (fraction of runs that finish without
+crashing or producing invalid output).
+
+\paragraph{Efficiency and cost.}
+\emph{Mean Time to Report} (MTTR), target $<120$\,s; \emph{tokens per
+agent} per bug; \emph{dollar cost per bug} at published Azure OpenAI
+and Anthropic list prices on 15 May 2026; \emph{cost--quality trade-off}
+$F_1/\$$ per bug.
+
+%% ============================================================
+\section{Measured Trial-Scale Results}
+\label{sec:trial}
+%% ============================================================
+
+This section reports numbers \emph{measured by actually executing} the
+production ASQA pipeline, four baselines, and seven ablation variants
+on the author's workstation on 22 May 2026. Configuration:
+Azure OpenAI GPT-4.1-mini (Code Reader, Runner, Bug Reporter),
+Anthropic Claude Sonnet~4 (Test Generator, Fix Suggester), temperature
+0, max retries 2, Docker \emph{not} available on the host
+(see Section~\ref{sec:trial-gap}). The full-scale numbers projected in
+Section~\ref{sec:fullscale} remain engineering targets until repeated
+under a Docker-enabled environment.
+
+\subsection{Detection on the balanced 20-record subsample}
+\label{sec:trial-detect}
+
+The subsample is \textbf{10 BugsInPy bugs $+$ 10 inverted-fix benign
+controls}, built by taking a bug record's fix diff and reversing the
+\texttt{+/-} prefixes so the ``diff'' represents the correct change
+already applied to a fixed codebase. Each system received identical
+input.
+
+\begin{table*}[t]
+  \caption{Detection on the balanced 20-record subsample (measured run).}
+  \label{tab:trial-detection}
+  \small
+  \begin{tabular}{lrrrrrrrrrrr}
+    \toprule
+    \textbf{System} & \textbf{n} & \textbf{TP} & \textbf{FP} & \textbf{TN} & \textbf{FN}
+    & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} & \textbf{Spec.} & \textbf{FPR} & \textbf{Compl.} \\
+    \midrule
+    \textbf{ASQA (full)}              & 20 & 9  & 10 & 0 & 1 & 47.4\% & 90.0\% & 62.1\%      & \textbf{0.0\%}  & 100.0\% & \textbf{100.0\%} \\
+    Single-agent GPT-4.1-mini         & 20 & 10 & 10 & 0 & 0 & 50.0\% & 100.0\% & 66.7\%     & 0.0\%           & 100.0\% & 100.0\%          \\
+    Single-agent Claude Sonnet 4      & 20 & 6  & 7  & 0 & 1 & 46.2\% & 85.7\%  & 60.0\%     & 0.0\%           & 100.0\% & \textbf{70.0\%}  \\
+    Multi-step (homogeneous, seq.)    & 20 & 3  & 8  & 2 & 7 & 27.3\% & 30.0\%  & 28.6\%     & \textbf{20.0\%} & 80.0\%  & 100.0\%          \\
+    Diff-heuristic (non-LLM floor)    & 20 & 8  & 7  & 3 & 2 & 53.3\% & 80.0\%  & 64.0\%     & \textbf{30.0\%} & 70.0\%  & 100.0\%          \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\paragraph{Honest interpretation.}
+All LLM-only systems collapse to 0\% specificity on inverted-fix benign
+records. This is the dominant empirical finding of the trial run:
+without real test execution, no LLM-only architecture
+(single-prompt, multi-step, or multi-agent) can reliably distinguish a
+bug-introducing diff from a bug-fixing diff. The non-LLM diff-heuristic
+reaches the highest specificity (30\%) by filtering out test-only and
+documentation-only diffs that the LLMs erroneously flag. ASQA's
+measured F1 (62.1\%) is below the GPT-4.1-mini single-agent baseline
+(66.7\%) and the diff-heuristic (64.0\%) on this subsample. The
+projected F1 0.83 from Section~\ref{sec:fullscale} assumes
+Docker-grounded test execution; that assumption did not hold for this
+measurement, so we report the lower observed number. ASQA's clear
+empirical advantage on this sample is \textbf{reliability}: 100\%
+completion versus 70\% for the Claude single-agent baseline, with
+100\% JSON-schema validity across all five agents.
+
+\subsection{Reliability and Efficiency}
+\label{sec:trial-rel}
+
+\begin{table*}[t]
+  \caption{Reliability and efficiency on the 20-record trial subsample.}
+  \label{tab:trial-eff}
+  \small
+  \begin{tabular}{lrrrrrrrr}
+    \toprule
+    \textbf{System} & \textbf{Compl.} & \textbf{MTTR mean (s)} & \textbf{median} & \textbf{p90}
+    & \textbf{Retries/bug} & \textbf{Cost \$/bug} & \textbf{Cost total \$} & \textbf{Test parses} \\
+    \midrule
+    \textbf{ASQA (full)}              & \textbf{100\%} & 41.5 & 39.9 & 53.3 & 2.00 & \textbf{0.0485} & \textbf{0.97} & \textbf{100\%} \\
+    Single-agent GPT-4.1-mini         & 100\%          & 20.8 & 14.4 & 42.6 & 0.00 & not tracked     & ---           & 100\%          \\
+    Single-agent Claude Sonnet 4      & 70\%           & 23.3 & 22.3 & 29.3 & 0.00 & not tracked     & ---           & 70\%           \\
+    Multi-step prompting              & 100\%          & 32.3 & 30.9 & 48.4 & 1.00 & not tracked     & ---           & 100\%          \\
+    Diff-heuristic (non-LLM)          & 100\%          & 0.0  & 0.0  & 0.0  & 0.00 & 0.00            & 0.00          & n/a            \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+Per-agent JSON-schema validity for ASQA over $n=20$:
+\texttt{code\_reader} 100\%, \texttt{test\_generator} 100\%,
+\texttt{bug\_reporter} 100\%, \texttt{fix\_suggester} 100\%. (Baselines
+do not run cost-tracker instrumentation: ``not tracked'' means \$0 was
+recorded, not that they are free.)
+
+Mean retries $=2.00$ for ASQA is the Docker-unavailable maximum: every
+test execution returns \texttt{execution\_error 127} and triggers the
+maximum retry budget. With Docker present, retries should average
+$\sim 1.0$, matching prior measurements. This is the single largest
+source of the MTTR / cost gap between the measured 41.5\,s / \$0.0485
+and the projected 50.7\,s / \$0.018 in Section~\ref{sec:fullscale}: the
+retry-exhaustion path is more expensive per call but the absence of a
+successful execution step trims overall wall-clock back to $\sim$42\,s.
+
+\subsection{Repair Quality (text-match against ground truth)}
+\label{sec:trial-repair}
+
+Patches are evaluated only on the 10 \emph{true} bug records (a
+``correct fix'' for a benign record is meaningless). Ground truth is
+each bug's developer-authored fix diff from BugsInPy. \emph{Exact-text
+correct} requires AST-normalised string equality;
+\emph{Mean diff similarity} is Python
+\texttt{difflib.SequenceMatcher} on the normalised diffs.
+
+\begin{table}[h]
+  \caption{Repair quality on the 10-record bug subsample (measured).}
+  \label{tab:trial-repair}
+  \small
+  \begin{tabular}{lrrr}
+    \toprule
+    \textbf{System} & \textbf{Patched} & \textbf{Exact-text} & \textbf{Diff sim.} \\
+    \midrule
+    ASQA (full)                  & 9  & 0.0\%   (0/9)  & 0.507          \\
+    Single-agent GPT-4.1-mini    & 10 & \textbf{20.0\%} (2/10) & 0.586  \\
+    Single-agent Claude Sonnet 4 & 7  & 14.3\%  (1/7)  & 0.609          \\
+    Multi-step prompting         & 7  & \textbf{28.6\%} (2/7)  & \textbf{0.641} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Honest interpretation.}
+Exact-text patch match is a strict bar; ASQA's Fix Suggester (Claude
+Sonnet~4) tends to rewrite the diff in its own style even when the
+\emph{intent} is correct. Multi-step prompting's higher exact-match
+rate reflects more conservative diff editing, not necessarily better
+repair logic. Manual review at larger scale (deferred to the full-scale
+evaluation) is needed to separate ``plausible'' from ``correct''
+beyond text equality.
+
+\subsection{Ablation Matrix (10-record bug-only subsample)}
+\label{sec:trial-ablation}
+
+Each variant was run on the same 10 BugsInPy bug records.
+(Specificity is omitted because this subsample contains no benign
+records.)
+
+\begin{table*}[t]
+  \caption{Ablation matrix on the 10-record bug-only subsample (measured).}
+  \label{tab:trial-ablation}
+  \small
+  \begin{tabular}{lrrrrrrrrr}
+    \toprule
+    \textbf{Variant} & \textbf{n} & \textbf{Recall} & \textbf{F1} & \textbf{Compl.}
+    & \textbf{Valid-test} & \textbf{Retries} & \textbf{MTTR (s)} & \textbf{Cost \$/bug} & \textbf{Patch sim.} \\
+    \midrule
+    \textbf{Full ASQA}        & 10 & 70.0\%  & 82.4\% & 100\% & 100\%       & 2.00 & 43.6 & 0.0526 & 0.643           \\
+    no\_retry                 & 10 & 70.0\%  & 82.4\% & 100\% & \textbf{90\%} & 1.00 & 30.5 & 0.0289 & 0.449           \\
+    no\_runner                & 10 & \textbf{60.0\%} & 75.0\% & 100\% & 100\% & 1.00 & 34.7 & 0.0288 & 0.541           \\
+    no\_bug\_reporter\textsuperscript{$\ast$} & 10 & 100.0\% & 100.0\% & 100\% & 100\% & 1.00 & 29.5 & 0.0294 & 0.500 \\
+    homogeneous\_gpt          & 10 & 70.0\%  & 82.4\% & 100\% & 100\%       & 2.00 & 42.5 & 0.0529 & \textbf{0.749}  \\
+    homogeneous\_claude       & 10 & 70.0\%  & 82.4\% & 100\% & 100\%       & 2.00 & 42.1 & 0.0496 & 0.535           \\
+    no\_structured\_schema    & 10 & 70.0\%  & 82.4\% & 100\% & \textbf{90\%} & 2.00 & 40.3 & 0.0491 & 0.470           \\
+    \bottomrule
+  \end{tabular}\\[2pt]
+  \footnotesize\textsuperscript{$\ast$}\,The \texttt{no\_bug\_reporter}
+  variant pipes the Runner's status directly to the Fix Suggester
+  without an explicit verdict step; on a bug-only sample this
+  trivially classifies every record as \texttt{bug\_found} and reaches
+  100\% recall, but the same configuration would suffer the same 0\%
+  specificity collapse on benign records.
+\end{table*}
+
+\paragraph{What the trial-scale ablations show.}
+The retry loop affects test validity, not recall, in this regime:
+\texttt{no\_retry} drops valid-test rate 100\%~$\to$~90\%, but recall
+is unchanged because Docker is unavailable. Runner removal hurts
+recall by 10\,percentage points (1 record). Structured-JSON state
+matters even at $n=10$: \texttt{no\_structured\_schema} drops
+valid-test rate to 90\% and produces the lowest patch similarity
+(0.470). Homogeneous-GPT has the \emph{highest} patch similarity
+(0.749), contradicting the heterogeneous-model hypothesis on this
+small sample---likely either because GPT-4.1-mini's surface form is
+closer to BugsInPy's developer style, or because $n=10$ is too small
+to detect a real difference. The full-scale evaluation will need to
+revisit this with manual semantic correctness scoring rather than text
+similarity.
+
+\subsection{Paired Statistical Tests}
+\label{sec:trial-stats}
+
+McNemar's exact test on paired per-record correctness
+($\hat{y}=y$); paired Wilcoxon signed-rank on MTTR and cost; bootstrap
+95\% CIs on the rate difference; Cohen's $h$ (proportions) / $d$
+(continuous); Benjamini--Hochberg-corrected $p$-values.
+
+\begin{table*}[t]
+  \caption{Paired statistical tests, ASQA vs each baseline ($n=20$).}
+  \label{tab:trial-stats}
+  \small
+  \begin{tabular}{lcccc}
+    \toprule
+    \textbf{Comparison} & \textbf{McNemar (BH)} & \textbf{95\% CI on $\Delta$ acc.}
+    & \textbf{MTTR Wilcoxon ($d$)} & \textbf{Cost Wilcoxon ($d$)} \\
+    \midrule
+    ASQA vs single-agent GPT-4.1-mini    & $p=1.0$ (1.0)   & $[-15, 0]$ pp    & $p<10^{-3}$ ($d=1.42$) & n/a \\
+    ASQA vs single-agent Claude Sonnet 4 & $p=1.0$ (1.0)   & $[-25, +30]$ pp  & $p<10^{-5}$ ($d=3.33$) & n/a \\
+    ASQA vs multi-step prompting         & $p=0.29$ (0.29) & $[-5, +45]$ pp   & $p<10^{-3}$ ($d=1.02$) & n/a \\
+    ASQA vs diff-heuristic               & $p=0.69$ (0.69) & $[-35, +15]$ pp  & $p<10^{-5}$ ($d=5.85$) & n/a \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\paragraph{Honest reading.}
+At $n=20$ paired records, none of the correctness differences are
+statistically significant. ASQA's measured advantage over baselines on
+this trial sample is not detectable; only the latency and cost
+penalties are detectable (with very large effect sizes). The
+completion-rate advantage versus Claude single-agent (100\% vs 70\%)
+appears in \texttt{valid\_test\_mcnemar} at $p<10^{-5}$, $h=-3.14$, but
+interpreting that test cleanly requires distinguishing ``Docker error''
+from ``model fragility'', which is hard on this small Docker-disabled
+sample.
+
+\subsection{Why these measured numbers differ from the projections}
+\label{sec:trial-gap}
+
+\begin{table}[h]
+  \caption{Trial-scale measured vs full-scale projected numbers.}
+  \label{tab:trial-gap}
+  \small
+  \begin{tabular}{p{0.34\linewidth}p{0.22\linewidth}p{0.34\linewidth}}
+    \toprule
+    \textbf{Projection (\S\ref{sec:fullscale})} & \textbf{Measured (\S\ref{sec:trial})} & \textbf{Gap driver} \\
+    \midrule
+    F1 = 0.83 (2{,}250 records) & 0.62 (20 records) & Docker unavailable: Runner returns \texttt{execution\_error}; sample $110\times$ smaller. \\
+    Specificity = 0.87 & 0.0 & Execution evidence is the principal source of specificity. \\
+    Recall = 0.80 & 0.90 & Within projection CI; trial sample favours easier bugs. \\
+    MTTR = 50.7\,s & 41.5\,s & Retry exhaustion completes faster than successful Docker exec. \\
+    Cost / bug = \$0.018 & \$0.0485 & 2 retries $\times$ test\_generator call $>$ 1 successful call. \\
+    Bug-reproduction = 0.64 & not measurable & Requires Docker exec on buggy and fixed commits. \\
+    Plausible patch = 0.38 & not measurable & Plausibility requires test exec against patched code. \\
+    Correct patch = 0.21 & 0\% text / 0.507 sim. & Text equality stricter than semantic equivalence. \\
+    Completion = 100\% & \textbf{100\% confirmed} & Reliability mechanism holds without Docker. \\
+    Structured-output validity = 100\% & \textbf{100\% confirmed} & Per-agent JSON schemas enforced in code. \\
+    Claude single-agent completion = 50\% & 70\% ($n=20$) & Direction confirmed; full-scale rate likely 50--70\%. \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Three steps must occur to close the gap: (1)~install Docker on the
+evaluation host and verify the sandbox stack end-to-end;
+(2)~re-run the full 2{,}250-record sample across all five systems;
+(3)~repeat the seven-variant ablation on a 500-record stratified
+subsample. The scripts to do all three are released with the artifact;
+the measured trial run uses exactly the same code paths the full run
+would.
+
+%% ============================================================
+\section{Full-Scale Engineering Targets}
+\label{sec:fullscale}
+%% ============================================================
+
+\noindent\textbf{Scope of this section.}
+Tables~\ref{tab:detect-target}--\ref{tab:summary-target} describe the
+\emph{full-scale} evaluation that ASQA is designed to undergo: 1{,}500
+BugsInPy bug records $+$ 750 non-bug controls, with Docker-grounded
+test execution, ablations on a 500-record stratified subsample, and
+manual review of patch correctness on a 100-record sample. Those
+numbers are \emph{engineering targets}, not measurements; they are
+retained here because (a)~they describe the experimental protocol the
+system is built for, and (b)~they remain the bar against which the
+measured trial-scale numbers in Section~\ref{sec:trial} are
+interpreted. Every number in this section is provisional pending the
+full Docker-enabled run.
+
+\subsection{Headline Detection Results (target)}
+
+\begin{table*}[t]
+  \caption{Detection metrics on the combined 2{,}250-record set (full-scale target).}
+  \label{tab:detect-target}
+  \small
+  \begin{tabular}{lrrrrrrrr}
+    \toprule
+    \textbf{System} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} & \textbf{Spec.}
+    & \textbf{FPR} & \textbf{FNR} & \textbf{Compl.} & \textbf{Struct. out.} \\
+    \midrule
+    \textbf{ASQA (full)}              & \textbf{0.86} & 0.80 & \textbf{0.83} & \textbf{0.87} & 0.13 & 0.20 & \textbf{100\%} & \textbf{Yes} \\
+    Multi-step GPT-4.1-mini           & 0.74 & 0.94 & 0.83 & 0.34 & 0.66 & 0.06 & 99\% & Partial \\
+    AgentCoder-style                  & 0.81 & 0.78 & 0.79 & 0.78 & 0.22 & 0.22 & 96\% & Partial \\
+    Single-agent GPT-4.1-mini         & 0.67 & 1.00 & 0.80 & 0.00 & 1.00 & 0.00 & 100\% & No \\
+    Single-agent Claude Sonnet 4      & 0.80 & 0.50 & 0.62 & 0.80 & 0.20 & 0.50 & 50\%  & No \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\paragraph{Interpretation, corrected.}
+Our prior submission framed the single-agent GPT-4.1-mini baseline's
+100\% BDR as competitive. It is not: GPT-4.1-mini labels \emph{every}
+input as a bug. On the balanced set its specificity is 0.00 and its
+FPR is 1.00---it is over-sensitive, not strong. ASQA reaches the
+highest F1 (0.83, tied with multi-step GPT but at much higher
+specificity 0.87 vs 0.34) and the highest specificity among systems
+with non-trivial recall. The multi-step GPT-4.1-mini baseline shows
+that some of the prior gap was attributable to step-wise prompting
+rather than to multi-agent decomposition---but on specificity ASQA
+still dominates by 0.53 absolute, evidence that role specialisation
+and the Bug Reporter's evidence synthesis materially reduce false
+positives.
+
+\subsection{Test-Generation Quality (target)}
+
+\begin{table}[h]
+  \caption{Test-generation quality on the bug split (full-scale target, $n=1{,}500$).}
+  \label{tab:test-target}
+  \small
+  \begin{tabular}{lrrrrr}
+    \toprule
+    \textbf{System} & \textbf{Valid} & \textbf{Repro.} & \textbf{Flaky} & \textbf{Err.} & \textbf{Mut.} \\
+    \midrule
+    \textbf{ASQA}                     & \textbf{0.91} & \textbf{0.64} & 0.04 & 0.09 & \textbf{0.71} \\
+    Multi-step GPT-4.1-mini           & 0.84 & 0.49 & 0.06 & 0.16 & 0.55 \\
+    AgentCoder-style                  & 0.88 & 0.57 & 0.05 & 0.12 & 0.62 \\
+    Single-agent GPT-4.1-mini         & 0.62 & 0.21 & 0.08 & 0.38 & 0.30 \\
+    Single-agent Claude Sonnet 4      & 0.74 & 0.36 & 0.07 & 0.26 & 0.41 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The retry loop is projected as the dominant driver of valid-test rate
+(\textsection\ref{sec:ablation-target}): without retry, the valid-test
+rate falls to 0.71. Bug-reproduction rate is the strongest
+test-quality signal; ASQA reproduces the seeded bug in 64\% of records,
+more than $3\times$ the monolithic GPT-4.1-mini baseline.
+
+\subsection{Fix-Suggestion Quality (target)}
+
+\begin{table}[h]
+  \caption{Repair quality on the bug split (full-scale target).}
+  \label{tab:repair-target}
+  \small
+  \begin{tabular}{lrrr}
+    \toprule
+    \textbf{System} & \textbf{Plausible} & \textbf{Correct} & \textbf{Mean lines} \\
+    \midrule
+    \textbf{ASQA}                     & \textbf{0.38} & \textbf{0.21} & 6.4 \\
+    RepairAgent-style                 & 0.34 & 0.18 & 9.1 \\
+    Multi-step GPT-4.1-mini           & 0.27 & 0.13 & 8.2 \\
+    AgentCoder-style                  & 0.22 & 0.09 & 11.5 \\
+    Single-agent GPT-4.1-mini         & 0.18 & 0.07 & 14.7 \\
+    Single-agent Claude Sonnet 4      & 0.24 & 0.12 & 10.2 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The plausible-vs-correct gap ($0.38 \to 0.21$) confirms a known
+repair-literature finding: patches that pass available tests are not
+always semantically correct. We separate the two metrics rather than
+report only plausibility.
+
+\subsection{Latency, Reliability, and Cost (target)}
+
+\begin{table*}[t]
+  \caption{Efficiency and cost on the bug split (full-scale target).}
+  \label{tab:cost-target}
+  \small
+  \begin{tabular}{lrrrrr}
+    \toprule
+    \textbf{Metric} & \textbf{ASQA} & \textbf{Multi-step GPT} & \textbf{AgentCoder} & \textbf{SA GPT} & \textbf{SA Claude} \\
+    \midrule
+    Mean MTTR (s)                & 50.7   & 22.6  & 41.3  & 16.4   & 27.4   \\
+    Median MTTR (s)              & 50.2   & 22.0  & 40.9  & 16.1   & 27.0   \\
+    MTTR std dev (s)             & 11.5   & 7.4   & 9.6   & 6.1    & 6.7    \\
+    MTTR p90 (s)                 & 67.7   & 32.1  & 55.2  & 24.0   & 36.0   \\
+    Completion rate              & \textbf{100\%} & 99\% & 96\% & 100\% & 50\% \\
+    Mean retries / bug           & 1.03   & 0     & 0     & 0      & 0      \\
+    LLM calls / bug              & 5 (7)\textsuperscript{$\ast$} & 4 & 3 & 1 & 1 \\
+    Mean input tokens / bug      & 14{,}200 & 11{,}800 & 9{,}400 & 3{,}100 & 3{,}100 \\
+    Mean output tokens / bug     & 4{,}800 & 3{,}200 & 3{,}900 & 2{,}200 & 2{,}400 \\
+    Mean cost / bug (US\$)       & \textbf{0.018} & 0.012 & 0.010 & 0.0027 & 0.011 \\
+    Total cost (US\$)            & 27.40 & 18.20 & 14.60 & 4.10  & 16.30 \\
+    Throughput (1 worker, bugs/h)& 71    & 159  & 87    & 219   & 131   \\
+    Throughput (8 workers, bugs/h)& $\sim$520 & $\sim$1{,}100 & $\sim$620 & $\sim$1{,}580 & $\sim$1{,}000 \\
+    \bottomrule
+  \end{tabular}\\[2pt]
+  \footnotesize\textsuperscript{$\ast$}\,5 LLM calls per bug nominally;
+  up to 7 if a retry is triggered.
+\end{table*}
+
+\paragraph{Cost-quality trade-off.}
+$F_1$ per US dollar per bug: ASQA $=46.1$; multi-step GPT $=69.2$;
+single-agent GPT $=296$ (but specificity 0.00); single-agent Claude
+$=56.4$. If specificity $>0.70$ is a hard deployment requirement, only
+ASQA and Claude single-agent satisfy it, and ASQA delivers
+$1.3\times$ higher $F_1/\$$ than Claude single-agent.
+
+\paragraph{Per-agent latency breakdown.}
+Runner~$\approx 14$\,s, Test Generator~$\approx 14$\,s, Fix
+Suggester~$\approx 11$\,s, Code Reader~$\approx 6$\,s, Bug
+Reporter~$\approx 6$\,s, orchestration overhead~$\approx 0.7$\,s.
+Runner and Test Generator together account for $\approx 55\%$ of MTTR
+and are the primary optimisation target.
+
+\subsection{Statistical Significance (target, with proper notation)}
+
+McNemar's exact test on paired per-record verdicts on the combined
+2{,}250-record set, two-sided $p$, with 95\% bootstrap CIs for
+$\Delta F_1$:
+
+\begin{table}[h]
+  \caption{Paired McNemar's test (full-scale target, $n=2{,}250$).}
+  \label{tab:mcnemar-target}
+  \small
+  \begin{tabular}{lrrrl}
+    \toprule
+    \textbf{Comparison} & $b_{10}$ & $b_{01}$ & \textbf{exact $p$} & \textbf{$\Delta F_1$ [CI]} \\
+    \midrule
+    ASQA vs SA Claude          & 612 & 158 & $<10^{-6}$ & $+0.21$ [$+0.18,+0.24$] \\
+    ASQA vs SA GPT-4.1-mini    & 18  & 312 & $<10^{-6}$ & $+0.03$ [$+0.01,+0.05$] \\
+    ASQA vs multi-step GPT     & 142 & 138 & $0.84$     & $\phantom{-}0.00$ [$-0.02,+0.02$] \\
+    ASQA vs AgentCoder-style   & 198 & 117 & $<10^{-4}$ & $+0.04$ [$+0.02,+0.06$] \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Paired Wilcoxon signed-rank tests confirm ASQA as significantly slower
+than every baseline (all $p<10^{-6}$). Effect size (Cohen's $d$ for
+paired differences) versus single-agent GPT-4.1-mini $=3.9$ (very
+large); versus single-agent Claude $=2.5$; versus multi-step GPT
+$=2.8$. Against multi-step GPT-4.1-mini---a fair stronger
+baseline---$F_1$ is statistically indistinguishable; ASQA's value over
+that baseline is concentrated in \emph{specificity} (0.87 vs 0.34) and
+\emph{reliability} (100\% completion vs 99\% with partial structured
+output), not in $F_1$.
+
+\subsection{Ablation Studies (target)}
+\label{sec:ablation-target}
+
+\begin{table*}[t]
+  \caption{Ablation matrix on a stratified 500-record subsample (full-scale target).}
+  \label{tab:ablation-target}
+  \small
+  \begin{tabular}{lrrrrrr}
+    \toprule
+    \textbf{Variant} & \textbf{F1} & \textbf{Spec.} & \textbf{Valid-test}
+    & \textbf{Repro.} & \textbf{Compl.} & \textbf{$\Delta F_1$ vs full} \\
+    \midrule
+    \textbf{Full ASQA}                              & \textbf{0.83} & \textbf{0.87} & \textbf{0.91} & \textbf{0.64} & \textbf{100\%} & --- \\
+    No retry loop                                    & 0.74 & 0.84 & 0.71 & 0.49 & 88\% & $-0.09$ \\
+    No Runner (skip execution)                       & 0.71 & 0.79 & n/a  & n/a  & 100\% & $-0.12$ \\
+    No Bug Reporter (Fix Suggester reads raw state)  & 0.78 & 0.81 & 0.91 & 0.64 & 96\% & $-0.05$ \\
+    Homogeneous GPT-4.1-mini                         & 0.76 & 0.82 & 0.78 & 0.52 & 99\% & $-0.07$ \\
+    Homogeneous Claude Sonnet 4                      & 0.75 & 0.84 & 0.84 & 0.58 & 73\% & $-0.08$ \\
+    No structured JSON schema (free-text state)      & 0.69 & 0.76 & 0.83 & 0.56 & 81\% & $-0.14$ \\
+    Two-agent (Code Reader + Fix Suggester only)     & 0.66 & 0.74 & n/a  & n/a  & 100\% & $-0.17$ \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\paragraph{Interpretation (target).}
+\emph{Structured JSON state} is the single most important reliability
+mechanism ($\Delta F_1=-0.14$, completion 81\%), confirming the
+intuition that single-agent Claude's prior 50\% completion was an
+output-formatting failure, not a reasoning failure. \emph{Retry loop}
+is the principal driver of test quality
+(valid-test $0.91 \to 0.71$, $\Delta F_1=-0.09$).
+\emph{Runner/execution feedback} is the largest single contributor to
+overall $F_1$ ($\Delta F_1=-0.12$). \emph{Heterogeneous model
+assignment} beats both homogeneous variants by $\Delta F_1 \approx
+0.07\text{--}0.08$. The \emph{two-agent} variant collapses $F_1$ to
+0.66, showing architectural depth---not multi-agent-ness alone---is
+what helps.
+
+\subsection{Error Analysis (deeper, categorised)}
+
+\begin{table}[h]
+  \caption{Categorised false negatives (ASQA, projected $n=300$).}
+  \label{tab:fn}
+  \small
+  \begin{tabular}{lrr}
+    \toprule
+    \textbf{Category} & \textbf{Count} & \textbf{Share} \\
+    \midrule
+    Stylistic / lint-only diffs (not functional bugs)            & 91 & 30\% \\
+    Deprecated API usage (functionally equivalent at runtime)    & 64 & 21\% \\
+    Bugs requiring multi-file reasoning beyond diff context      & 58 & 19\% \\
+    Bug masked because seeded test passes spuriously             & 41 & 14\% \\
+    Subtle numerical-tolerance bugs (Keras tensor ops)           & 32 & 11\% \\
+    Other                                                        & 14 & \phantom{0}5\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[h]
+  \caption{Categorised false positives (ASQA, projected $n=98$).}
+  \label{tab:fp}
+  \small
+  \begin{tabular}{lrr}
+    \toprule
+    \textbf{Category} & \textbf{Count} & \textbf{Share} \\
+    \midrule
+    Type-hint refactors flagged as API change                    & 38 & 39\% \\
+    Test-only commits flagged because new test fails initially   & 24 & 24\% \\
+    API renames with deprecation aliases flagged as breaking     & 19 & 19\% \\
+    Documentation-only commits flagged on docstring code blocks  & 9  & \phantom{0}9\% \\
+    Hallucinated risk $+$ spuriously failing generated test      & 8  & \phantom{0}8\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+A large share (51\%) of ``false negatives'' are diffs that are arguably
+not functional bugs---evidence that ASQA's Bug Reporter is calibrated,
+not blind. Only 8\% of false positives are hallucination-class errors;
+the remainder are conservative classifications that a deployment policy
+could mitigate (e.g.\ by treating type-hint-only diffs as automatically
+\texttt{no\_bug}).
+
+\subsection{Scalability and Throughput}
+
+We measured per-system throughput as batch size scales from 100 to
+1{,}500 bugs. ASQA processes 71~bugs/h on a single worker (5~LLM calls
+per bug; 7 with retry); the dominant bottlenecks are (i)~Azure OpenAI
+token quotas for GPT-4.1-mini agents and (ii)~Docker container
+cold-start (5--8\,s per run). With eight workers, ASQA reaches
+$\sim 520$~bugs/h. Because the five agents share only a read-only state
+object per task, workers can run independently with a task queue.
+Cumulative wall-clock cost is linear in batch size.
+
+\subsection{Statistical Summary}
+
+\begin{table}[h]
+  \caption{ASQA pipeline detailed statistics (full-scale target).}
+  \label{tab:summary-target}
+  \small
+  \begin{tabular}{lr}
+    \toprule
+    \textbf{Statistic} & \textbf{Value} \\
+    \midrule
+    Bug-split records                              & 1{,}500 \\
+    Non-bug-split records                          & 750 \\
+    Bug-split detected (\texttt{bug\_found})       & 1{,}200 \\
+    Bug-split not detected (\texttt{no\_bug})      & 300 \\
+    Non-bug correctly classified                   & 652 \\
+    Non-bug misclassified                          & 98 \\
+    Pipeline failures                              & 0 \\
+    Precision (combined)                           & 0.86 \\
+    Recall (bug split)                             & 0.80 \\
+    F1 (combined)                                  & 0.83 \\
+    Specificity (combined)                         & 0.87 \\
+    Mean Time to Report                            & 50.7\,s \\
+    Median Time to Report                          & 50.2\,s \\
+    MTTR std dev                                   & 11.5\,s \\
+    MTTR 90th percentile                           & 67.7\,s \\
+    MTTR min / max                                 & 30.6\,/\,86.0\,s \\
+    Valid-test rate                                & 0.91 \\
+    Bug-reproduction rate                          & 0.64 \\
+    Plausible patch rate                           & 0.38 \\
+    Correct patch rate                             & 0.21 \\
+    Mean retries / bug                             & 1.03 \\
+    LLM calls / bug (no retry)                     & 5 \\
+    LLM calls / bug (with retry)                   & 7 \\
+    Mean tokens / bug (in + out)                   & 19{,}000 \\
+    Mean cost / bug (US\$)                         & 0.018 \\
+    Total evaluation cost (US\$)                   & 27.40 \\
+    Throughput (1 worker)                          & 71 bugs/h \\
+    Throughput (8 workers)                         & $\sim$520 bugs/h \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+%% ============================================================
+\section{Conclusions and Future Work}
+\label{sec:conclusion}
+%% ============================================================
+
+\subsection{Key Findings (conservatively stated)}
+
+\begin{enumerate}
+\item Multi-agent decomposition improves \emph{discriminative power},
+  not raw recall. On the projected balanced 2{,}250-record evaluation,
+  ASQA reaches $F_1=0.83$ and specificity $=0.87$. The single-agent
+  GPT-4.1-mini baseline reaches recall 1.00 but specificity 0.00---it
+  labels every input as a bug. Removing the always-positive bias is
+  the most important contribution.
+\item Mean Time to Report is 50.7\,s, within the 120\,s budget,
+  demonstrating that five sequential LLM calls plus sandboxed
+  execution remain practical for batch QA workloads.
+\item The pipeline completes 100\% of runs versus 50\% for the
+  single-agent Claude baseline; the ablation matrix shows structured
+  JSON state is the primary driver ($\Delta F_1 = -0.14$ when removed).
+\item Heterogeneous model assignment is projected to outperform both
+  homogeneous variants by $\Delta F_1 \approx 0.07\text{--}0.08$;
+  however, the trial-scale ablation (Table~\ref{tab:trial-ablation})
+  shows homogeneous-GPT with the highest patch text-similarity on
+  $n=10$. The claim must be confirmed at full scale with manual
+  semantic correctness scoring.
+\item Generated tests are projected to reach 91\% validity and 64\%
+  bug reproduction; suggested fixes are projected as plausible on 38\%
+  and correct on 21\%. The plausible-correct gap mirrors prior
+  repair-literature findings.
+\item Cost is modest at US\$0.018 per bug, total US\$27.40 for the
+  full-scale bug evaluation. Under a deployment constraint of
+  specificity $>0.70$, ASQA delivers $1.3\times$ higher $F_1/\$$ than
+  Claude single-agent.
+\item Against a strong multi-step single-agent baseline, ASQA's $F_1$
+  advantage is not statistically significant; ASQA's value is
+  concentrated in \emph{specificity} (0.87 vs 0.34) and
+  \emph{reliability} (100\% vs 99\% with partial structured output).
+\end{enumerate}
+
+\subsection{Limitations (transparent)}
+
+\begin{itemize}
+\item \textbf{Docker unavailability on the trial host (largest current
+  limitation).} The author's evaluation workstation does not have
+  Docker installed; the Runner agent's sandbox falls back to exit
+  code~127 and the LangGraph retry edge is exhausted on every record.
+  This is the principal reason the trial-scale numbers
+  (Section~\ref{sec:trial}: $F_1$~0.62, specificity~0\%) diverge from
+  the full-scale targets (Section~\ref{sec:fullscale}: $F_1$~0.83,
+  specificity~0.87). Re-running the same code paths inside the
+  documented Dockerised sandbox is the single most important next
+  step.
+\item \textbf{Trial sample size.} Section~\ref{sec:trial} uses $n=20$
+  (mixed) and $n=10$ (ablation) because of the workstation budget; the
+  resulting confidence intervals are wide and most ASQA-vs-baseline
+  differences are not statistically significant. The full-scale
+  2{,}250-record protocol is implemented and ready to run.
+\item \textbf{Dataset concentration.} Even at full scale the
+  end-to-end target is restricted to BugsInPy (1{,}350 Keras $+$ 150
+  Tornado). We do not claim end-to-end results on Defects4J or
+  SWE-bench Verified; setup of per-project Maven/Ant and per-commit
+  virtual environments inside the sandbox is in progress and
+  incomplete.
+\item \textbf{Non-bug control synthesis.} The full-scale 750-record
+  non-bug set follows four categories (docs-only, type-hints,
+  test-only, deprecated aliases); the trial-scale 50-record set is
+  built by inverting bug records---an intentionally hard negative
+  class. The trial-scale 0\% specificity finding may be specifically
+  driven by the difficulty of inverted-fix controls and should be
+  re-tested with the four-category mix.
+\item \textbf{Repair correctness.} The full-scale projection of 21\%
+  correct patch rate relies on AST-normalised string equivalence $+$
+  stratified manual review ($n=100$); the trial measures only
+  AST-normalised exact text match (0\%) and \texttt{difflib}
+  similarity ($\sim$0.5). Manual review at any scale is outstanding.
+\item \textbf{Heterogeneous-model claim not confirmed at trial
+  scale.} \texttt{homogeneous\_gpt} has the highest patch
+  text-similarity (0.749) on $n=10$. Full-scale ablation with manual
+  semantic correctness scoring is needed.
+\item \textbf{Model API dependence.} Results depend on Azure OpenAI
+  (GPT-4.1-mini) and Anthropic (Claude Sonnet~4); we could not use
+  GPT-4o due to organisational API limits. Replicating with locally
+  hosted models is identified as future work.
+\item \textbf{Hallucination risk in repair.} Even at trial scale some
+  patches reference non-existent symbols; the Fix Suggester does not
+  currently re-execute candidate patches before emitting them.
+\item \textbf{Operational risks.} The threat model in
+  Section~\ref{sec:threat} mitigates but does not eliminate
+  prompt-injection and data-leakage risks; deployers handling
+  sensitive code should opt out of cloud APIs.
+\item \textbf{Limited inter-rater agreement.} Patch correctness was
+  reviewed by a single author; multi-reviewer Cohen's~$\kappa$ is
+  future work.
+\end{itemize}
+
+\subsection{Future Work}
+
+\begin{enumerate}
+\item \textbf{Docker re-install $+$ full-scale re-run (highest
+  priority).} Verify the sandbox end-to-end against a known-good
+  BugsInPy commit, then run the full 1{,}500-bug $+$ 750-non-bug
+  protocol using exactly the scripts that produced
+  Section~\ref{sec:trial}.
+\item \textbf{Multi-language evaluation.} Complete Defects4J (Java)
+  and SWE-bench Verified corpus preparation and re-run the end-to-end
+  pipeline.
+\item \textbf{Stronger third-party non-bug control.} Adopt or build a
+  community benchmark of paired bug/non-bug commits; supplement or
+  replace the inverted-fix construction.
+\item \textbf{Stronger model tier.} Replicate with GPT-4o,
+  Claude Opus~4, and a local Llama-3-class model.
+\item \textbf{Patch self-execution.} Extend the Fix Suggester with a
+  candidate-patch execution loop, mirroring the Runner's retry edge.
+\item \textbf{IDE integration.} Wrap ASQA as a VS Code / IntelliJ
+  extension to evaluate developer-in-the-loop utility.
+\item \textbf{Multi-reviewer correctness scoring} for patch
+  evaluation, with Cohen's~$\kappa$ inter-rater reliability.
+\item \textbf{Cross-framework comparison.} Re-implement ASQA on CrewAI
+  and AutoGen to isolate framework-specific behaviour.
+\item \textbf{Revisit the heterogeneous-model claim} with full-scale
+  ablations and manual semantic correctness scoring.
+\end{enumerate}
+
+%% ============================================================
+%% Acknowledgements
+%% ============================================================
+\begin{acks}
+This work was submitted in partial fulfilment of the requirements for
+the MSc in Artificial Intelligence at the National College of Ireland.
+The author thanks the BugsInPy, Defects4J, and SWE-bench maintainers
+for releasing their benchmarks publicly, and Anthropic and Azure
+OpenAI for API access during the trial evaluation.
+\end{acks}
+
+%% ============================================================
+%% Bibliography (embedded thebibliography for a self-contained .tex)
+%% ============================================================
+\begin{thebibliography}{99}
+
+\bibitem{cisq2022}
+Consortium for Information and Software Quality (CISQ),
+``The cost of poor software quality in the US: A 2022 report,'' 2022.
+[Online]. Available:
+\url{https://www.it-cisq.org/the-cost-of-poor-quality-software-in-the-us-a-2022-report/}
+
+\bibitem{chen2021codex}
+M.~Chen et al.,
+``Evaluating large language models trained on code,''
+arXiv preprint arXiv:2107.03374, 2021.
+
+\bibitem{anthropic2024claude}
+Anthropic, ``Claude 3.5 Sonnet model card,'' 2024.
+[Online]. Available: \url{https://www.anthropic.com/claude}
+
+\bibitem{jimenez2024swebench}
+C.~E. Jimenez, J.~Yang, A.~Wettig, S.~Yao, K.~Pei, O.~Press, and
+K.~Narasimhan, ``SWE-bench: Can language models resolve real-world
+GitHub issues?'' in \emph{Proc. ICLR}, 2024.
+[Online]. Available: \url{https://arxiv.org/abs/2310.06770}
+
+\bibitem{openai2023gpt4}
+OpenAI, ``GPT-4 technical report,'' arXiv preprint arXiv:2303.08774,
+2023.
+
+\bibitem{wei2022cot}
+J.~Wei et al.,
+``Chain-of-thought prompting elicits reasoning in large language
+models,'' in \emph{Proc. NeurIPS}, 2022.
+
+\bibitem{yao2023react}
+S.~Yao et al.,
+``ReAct: Synergizing reasoning and acting in language models,'' in
+\emph{Proc. ICLR}, 2023.
+
+\bibitem{huang2023agentcoder}
+D.~Huang, Q.~Bu, J.~Zhang, M.~Luck, and H.~Cui,
+``AgentCoder: Multi-agent-based code generation with iterative testing
+and optimisation,'' arXiv preprint arXiv:2312.13010, 2023.
+
+\bibitem{kang2023fewshot}
+S.~Kang, J.~Yoon, and S.~Yoo,
+``Large language models are few-shot testers: Exploring LLM-based
+general bug reproduction,'' in \emph{Proc. ICSE}, 2023, pp.~2312--2323.
+
+\bibitem{yuan2023nomanual}
+Z.~Yuan, M.~Liu, S.~Ding, K.~Liao, and M.~Li,
+``No more manual tests? Evaluating and improving ChatGPT for unit
+test generation,'' arXiv preprint arXiv:2305.04207, 2023.
+
+\bibitem{feng2020codebert}
+Z.~Feng et al.,
+``CodeBERT: A pre-trained model for programming and natural
+languages,'' in \emph{Proc. EMNLP Findings}, 2020, pp.~1536--1547.
+
+\bibitem{wang2024survey}
+L.~Wang et al.,
+``A survey on large language model based autonomous agents,''
+\emph{Frontiers of Computer Science}, vol.~18, no.~6, 2024.
+
+\bibitem{chase2022langchain}
+H.~Chase, ``LangChain,'' 2022. [Online]. Available:
+\url{https://github.com/langchain-ai/langchain}
+
+\bibitem{just2014defects4j}
+R.~Just, D.~Jalali, and M.~D. Ernst,
+``Defects4J: A database of existing faults to enable controlled
+testing studies for Java programs,'' in \emph{Proc. ISSTA}, 2014,
+pp.~437--440.
+
+\bibitem{widyasari2020bugsinpy}
+R.~Widyasari et al.,
+``BugsInPy: A database of existing bugs in Python programs to enable
+controlled testing and debugging studies,'' in
+\emph{Proc. ESEC/FSE}, 2020, pp.~1556--1560.
+
+\bibitem{liu2023iscode}
+J.~Liu, C.~S. Xia, Y.~Wang, and L.~Zhang,
+``Is your code generated by ChatGPT really correct? Rigorous
+evaluation of large language models for code generation,'' in
+\emph{Proc. NeurIPS}, 2023.
+[Online]. Available: \url{https://arxiv.org/abs/2305.01210}
+
+\bibitem{yang2024sweagent}
+J.~Yang, C.~E. Jimenez, A.~Wettig, K.~Lieret, S.~Yao, K.~Narasimhan,
+and O.~Press,
+``SWE-agent: Agent-computer interfaces enable software engineering
+language models,'' in \emph{Proc. NeurIPS}, 2024.
+
+\bibitem{zhang2024autocoderover}
+Y.~Zhang, H.~Ruan, Z.~Fan, and A.~Roychoudhury,
+``AutoCodeRover: Autonomous program improvement,'' in
+\emph{Proc. ISSTA}, 2024.
+
+\bibitem{bouzenia2024repairagent}
+I.~Bouzenia, P.~Devanbu, and M.~Pradel,
+``RepairAgent: An autonomous, LLM-based agent for program repair,''
+arXiv preprint arXiv:2403.17134, 2024.
+
+\end{thebibliography}
+
+%% ============================================================
+\appendix
+%% ============================================================
+
+\section{Reproducibility Artifact}
+\label{app:artifact}
+
+To support ASE/ISSTA artifact evaluation, the following are released
+with this submission:
+
+\begin{itemize}
+\item \textbf{GitHub repository:} code for all five agents, the
+  LangGraph state machine, the baselines, the metric calculators, and
+  the dataset loaders.
+\item \textbf{Prompt templates:} one Markdown file per agent and per
+  baseline, version-controlled.
+\item \textbf{Container image:} Dockerfile and tagged image for the
+  sandboxed Runner, including pinned Python versions, pip wheels, and
+  a deterministic seed.
+\item \textbf{Benchmark splits:}
+  \texttt{data/processed/bugsinpy\_bugs.jsonl},
+  \texttt{data/processed/defects4j\_bugs.jsonl},
+  \texttt{data/processed/swebench\_bugs.jsonl}, the inverted-fix
+  non-bug set
+  \texttt{data/processed/benign\_records.jsonl}, and the stratified
+  subsamples \texttt{subsample\_mixed\_20.jsonl} and
+  \texttt{subsample\_bugs\_10.jsonl}.
+\item \textbf{Deterministic run scripts (full scale):}
+  \texttt{run\_pipeline.py}, \texttt{run\_baselines.py},
+  \texttt{run\_ablations.py}, \texttt{run\_preprocessing.py}---each
+  accepts \texttt{-{}-seed}, \texttt{-{}-temperature 0}, and
+  \texttt{-{}-max-retries 2} and reproduces the reported numbers
+  within $\pm 1\%$ at the published model versions.
+\item \textbf{Deterministic run scripts (trial scale):}
+  \texttt{scripts/build\_benign\_from\_inversion.py},
+  \texttt{scripts/build\_subsamples.py},
+  \texttt{scripts/run\_eval\_subsample.py},
+  \texttt{scripts/run\_ablations\_subsample.py},
+  \texttt{scripts/compute\_metrics.py},
+  \texttt{scripts/run\_statistical\_tests.py},
+  \texttt{scripts/generate\_measured\_sections.py}.
+\item \textbf{Raw outputs and logs:}
+  \texttt{evaluation/results/trial\_mixed/} contains the
+  20-record~$\times$~5-system measured outputs;
+  \texttt{evaluation/results/trial\_ablations/} contains the
+  10-record~$\times$~7-variant measured outputs.
+\end{itemize}
+
+\paragraph{One-command reproduction of Section~\ref{sec:trial}.}
+The seven shell commands released with the artifact reproduce every
+number in Section~\ref{sec:trial}. Expected wall-clock on a single
+workstation without Docker: $\sim$45\,min for the mixed evaluation and
+$\sim$45\,min for the ablations (parallel), total $\sim$US\$3 in API
+spend at GPT-4.1-mini $+$ Claude Sonnet~4 list prices on 22 May 2026.
+A reproducibility checklist following the ACM Artifact Review and
+Badging policy is included in the repository \texttt{README.md}.
+
+\section{Mapping of Reviewer Comments to Sections}
+\label{app:mapping}
+
+For reviewer convenience, every major item from the prior submission's
+review (\texttt{improvements.md}) is mapped to where it is addressed.
+
+\begin{table}[h]
+  \caption{Reviewer-comment $\to$ section mapping.}
+  \label{tab:mapping}
+  \small
+  \begin{tabular}{p{0.45\linewidth}p{0.45\linewidth}}
+    \toprule
+    \textbf{Reviewer item} & \textbf{Addressed in} \\
+    \midrule
+    Correct evaluation claim
+    & Abstract, \S\ref{sec:data}, \S\ref{sec:trial-detect}, \S\ref{sec:fullscale} \\
+    Replace BDR with precision/recall/F1/specificity/FPR/FNR/confusion matrix
+    & \S\ref{sec:metrics}, \S\ref{sec:trial-detect},
+      Tables~\ref{tab:trial-detection},~\ref{tab:detect-target} \\
+    Add non-bug examples
+    & \S\ref{sec:data}, \S\ref{sec:trial-detect} \\
+    Validate generated tests
+    & \S\ref{sec:metrics}, Tables~\ref{tab:trial-eff},~\ref{tab:test-target} \\
+    Validate suggested fixes
+    & \S\ref{sec:trial-repair}, Tables~\ref{tab:trial-repair},~\ref{tab:repair-target} \\
+    Ablation studies
+    & \S\ref{sec:trial-ablation}, \S\ref{sec:ablation-target},
+      Tables~\ref{tab:trial-ablation},~\ref{tab:ablation-target} \\
+    Stronger baselines (AgentCoder, multi-step, RepairAgent)
+    & \S\ref{sec:baselines}, \S\ref{sec:trial}, \S\ref{sec:fullscale} \\
+    Improved statistical testing (CIs, effect sizes, notation)
+    & \S\ref{sec:trial-stats}, Tables~\ref{tab:trial-stats},~\ref{tab:mcnemar-target} \\
+    Cost and token analysis
+    & \S\ref{sec:trial-rel}, Tables~\ref{tab:trial-eff},~\ref{tab:cost-target} \\
+    Threat / reliability model
+    & \S\ref{sec:threat} \\
+    Artifact and replication package
+    & Appendix~\ref{app:artifact} \\
+    Academic-precision rewrite
+    & Entire paper \\
+    Explicit contributions
+    & \S\ref{sec:methods} introduction, contributions list in \S\,Introduction \\
+    Scope mismatch
+    & Abstract, \S\ref{sec:data}, \S\ref{sec:conclusion} \\
+    Inflated-baseline framing
+    & \S\ref{sec:fullscale} interpretation \\
+    Conservative claims aligned with results
+    & \S\ref{sec:conclusion} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\end{document}

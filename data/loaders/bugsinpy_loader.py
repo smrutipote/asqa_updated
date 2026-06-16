@@ -85,6 +85,7 @@ def load_bugsinpy_bugs(bugsinpy_repo_path: str) -> Iterator[Dict]:
                 "bug_description": "",
                 "failing_test": failing_test,
                 "split": "test",
+                "gt_is_bug": True,
             }
             
             yield bug_record

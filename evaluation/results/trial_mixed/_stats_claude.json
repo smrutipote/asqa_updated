@@ -1,0 +1,110 @@
+{
+  "prediction_agreement_mcnemar": {
+    "test": "McNemar (exact)",
+    "statistic": 1.0,
+    "pvalue": 0.0703125,
+    "significant": false,
+    "contingency_table": [
+      [
+        12,
+        7
+      ],
+      [
+        1,
+        0
+      ]
+    ],
+    "asqa_rate": 0.95,
+    "baseline_rate": 0.65,
+    "diff": 0.29999999999999993,
+    "ci95": [
+      0.04999999999999993,
+      0.55
+    ],
+    "cohens_h": 0.815076860983236,
+    "pvalue_bh": 0.087890625,
+    "significant_bh": false
+  },
+  "correctness_mcnemar": {
+    "test": "McNemar (exact)",
+    "statistic": 4.0,
+    "pvalue": 1.0,
+    "significant": false,
+    "contingency_table": [
+      [
+        5,
+        4
+      ],
+      [
+        4,
+        7
+      ]
+    ],
+    "asqa_rate": 0.45,
+    "baseline_rate": 0.45,
+    "diff": 0.0,
+    "ci95": [
+      -0.25000000000000006,
+      0.3
+    ],
+    "cohens_h": 0.0,
+    "pvalue_bh": 1.0,
+    "significant_bh": false
+  },
+  "valid_test_mcnemar": {
+    "test": "McNemar (exact)",
+    "statistic": 0.0,
+    "pvalue": 1.9073486328125e-06,
+    "significant": true,
+    "contingency_table": [
+      [
+        0,
+        0
+      ],
+      [
+        20,
+        0
+      ]
+    ],
+    "asqa_rate": 0.0,
+    "baseline_rate": 1.0,
+    "diff": -1.0,
+    "ci95": [
+      -1.0,
+      -1.0
+    ],
+    "cohens_h": -3.141466162480757,
+    "pvalue_bh": 3.1789143880208335e-06,
+    "significant_bh": true
+  },
+  "cost_wilcoxon": {
+    "test": "Wilcoxon signed-rank",
+    "statistic": 0.0,
+    "pvalue": 1.9073486328125e-06,
+    "significant": true,
+    "mean_diff": 0.048453420000000004,
+    "median_diff": 0.04630229999999999,
+    "ci95": [
+      0.04337862775,
+      0.054361101999999994
+    ],
+    "cohens_d": 3.7306019653045985,
+    "pvalue_bh": 3.1789143880208335e-06,
+    "significant_bh": true
+  },
+  "mttr_wilcoxon": {
+    "test": "Wilcoxon signed-rank",
+    "statistic": 0.0,
+    "pvalue": 1.9073486328125e-06,
+    "significant": true,
+    "mean_diff": 18.25270198583603,
+    "median_diff": 17.61497724056244,
+    "ci95": [
+      16.085480560958388,
+      20.736590075194833
+    ],
+    "cohens_d": 3.327939965210175,
+    "pvalue_bh": 3.1789143880208335e-06,
+    "significant_bh": true
+  }
+}
